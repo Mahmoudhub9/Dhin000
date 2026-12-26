@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ذلحين — توصيل الطلبات</title>
+<meta name="claude:search" content="نموذج تطبيق عربي للعميل باسم ذلحين لتوصيل الطلبات. يتصفح أقسام المطاعم والسوبر ماركت والخضار والصيدلية، ويضيف للسلة، أو يطلب خدمة وصل لي، ويرسل الطلب مباشرة.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f3f7f4;--card:#fff;--ink:#14241d;--mute:#586a61;--brand:#0f6b4a;--on:#fff;--hot:#ffc93c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1a15;--card:#18271f;--ink:#e8f1ec;--mute:#9db1a6;--brand:#4cc293;--on:#06210f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1a15;--card:#18271f;--ink:#e8f1ec;--mute:#9db1a6;--brand:#4cc293;--on:#06210f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Tajawal,Tahoma,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 16px 100px}
+h1{font-size:2.2rem;font-weight:900;margin:0;color:var(--brand)}
+h2{font-size:1.2rem;margin:20px 0 8px}
+p{margin:0;color:var(--mute)}
+button,input,textarea,select{font:inherit;border-radius:12px;border:1px solid transparent;padding:10px 14px}
+button{background:var(--brand);color:var(--on);font-weight:700;cursor:pointer}
+input,textarea,select{width:100%;background:var(--card);color:var(--ink);border-color:var(--mute);margin-bottom:8px}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
+.tabs button{background:var(--card);color:var(--ink);white-space:nowrap}
+.tabs button.on{background:var(--hot);color:#14241d}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:12px;margin-bottom:8px}
+.row i{font-style:normal;font-size:2rem}
+.row div{flex:1}
+.qty{display:flex;align-items:center;gap:8px}
+.qty button{width:38px;padding:6px}
+.total{display:flex;justify-content:space-between;font-weight:900;margin:12px 0}
+#bar{position:fixed;bottom:0;right:0;left:0;max-width:520px;margin:auto;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+#bar button,.wide{width:100%;padding:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.chips button{background:var(--card);color:var(--ink);border-color:var(--brand)}
+.wa{display:block;text-align:center;background:var(--brand);color:var(--on);font-weight:700;border-radius:12px;padding:14px;margin:14px 0;text-decoration:none}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="bar"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyAxfQD4urKmT5W5LEE0i-fjsAqjt9ROVQY",authDomain:"dhalhin.firebaseapp.com",projectId:"dhalhin",appId:"1:632274797602:web:4e565e89b8cdbf8633367b"});
+const menu=[["مطاعم","🍗","نصف دجاج مع رز","وجبة كاملة",3500],["مطاعم","🍔","برجر لحم","لحم مشوي وجبن",2500],["سوبر ماركت","🍚","رز 5 كيلو","كيس",6000],["سوبر ماركت","🥛","حليب","علبة",900],["خضار وفواكه","🍅","طماطم","1 كيلو",1000],["خضار وفواكه","🍌","موز","1 كيلو",800],["صيدلية","🩹","لاصقات جروح","علبة",500],["صيدلية","🧴","معقم يدين","عبوة",1200]];
+const SHOP=[13.214634,44.118261],BASE=500,PER_KM=350,ROAD=1.45;
+let geo=null;
+const km=()=>{const r=Math.PI/180,[a,b]=SHOP,x=(geo[1]-b)*r*Math.cos((geo[0]+a)/2*r),y=(geo[0]-a)*r;return Math.hypot(x,y)*6371*ROAD};
+const fee=()=>Math.max(BASE,Math.round((BASE+PER_KM*km())/100)*100);
+const feeText=()=>!geo?"سعر التوصيل يُحسب حسب المسافة: اضغط حدد موقعي وأنت في مكان التسليم.":km()>30?"موقعك بعيد عن منطقة التوصيل، سنتواصل معك.":`المسافة التقريبية ${km().toFixed(1)} كم، التوصيل حوالي ${fee()} ر.ي`;
+const ok=()=>geo&&km()<=30;
+const geoHtml=()=>`<button type="button" class="wide" data-geo="1">📍 حدد موقعي</button><p id="fee">${feeText()}</p>`;
+const totalText=()=>ok()?sum()+fee()+" ر.ي":sum()+" ر.ي + التوصيل";
+let list=[],q=1,vals={},cart={},cat="الكل",view="menu";
+const $=s=>document.querySelector(s);
+const sum=()=>menu.reduce((t,m,i)=>t+m[4]*(cart[i]||0),0);
+const row=(m,i)=>`<div class="row"><i>${m[1]}</i><div><b>${m[2]}</b><p>${m[3]}</p><b>${m[4]} ر.ي</b></div><span class="qty">${cart[i]?`<button data-add="${i}" data-n="-1" aria-label="إنقاص">−</button><b>${cart[i]}</b>`:""}<button data-add="${i}" data-n="1" aria-label="إضافة">+</button></span></div>`;
+const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const listHtml=()=>list.map((x,i)=>`<div class="row"><div><b>${esc(x.n)}</b><p>الكمية: ${x.q}</p></div><button type="button" data-del="${i}">حذف</button></div>`).join("")||"<p>قائمتك فارغة، أضف أول صنف.</p>";
+const market=()=>`<h2>اكتب طلباتك</h2><div class="chips">${["رز","سكر","زيت","دقيق","ماء","حليب"].map(n=>`<button type="button" data-chip="${n}">${n}</button>`).join("")}</div><input id="item" aria-label="اسم الصنف" placeholder="اسم الصنف ووصفه، مثال: سكر 2 كيلو"><div class="total"><span>الكمية</span><span class="qty"><button type="button" data-q="-1" aria-label="إنقاص">−</button><b id="q">${q}</b><button type="button" data-q="1" aria-label="زيادة">+</button></span></div><button type="button" class="wide" data-push="1">أضف إلى القائمة</button><h2>قائمتك</h2><div id="list">${listHtml()}</div><form id="m"><h2>بيانات التوصيل</h2><select aria-label="إذا لم يتوفر صنف">${["اتصلوا بي","هاتوا بديلاً مشابهاً","احذفوه من الطلب"].map(o=>`<option ${vals["إذا لم يتوفر صنف"]===o?"selected":""}>${o}</option>`).join("")}</select>${[["الاسم","text"],["رقم الجوال","tel"],["الحي أو القرية وأقرب معلم","text"]].map(([l,t])=>`<input required type="${t}" aria-label="${l}" placeholder="${l}" value="${esc(vals[l]||"")}">`).join("")}${geoHtml()}<p>نرسل لك السعر مع التوصيل للموافقة قبل الشراء.</p><button class="wide">أرسل قائمتي</button></form>`;
+function push(){const el=$("#item"),n=el.value.trim();if(!n){el.focus();return}list.push({n,q});q=1;el.value="";$("#q").textContent=q;$("#list").innerHTML=listHtml()}
+let oid="",unsub=null,loc=null;
+try{oid=localStorage.getItem("oid")||""}catch(e){}
+function trackHtml(){if(!loc)return "<p>سيظهر موقع المندوب هنا عندما ينطلق بطلبك.</p>";const p=Number(loc.lat)+","+Number(loc.lng),m=Math.max(0,Math.round((Date.now()-loc.at)/60000));return `<p>آخر تحديث: ${m?"قبل "+m+" دقيقة":"الآن"}</p><iframe title="موقع المندوب" src="https://maps.google.com/maps?q=${p}&z=16&output=embed" style="width:100%;height:300px;border:0;border-radius:16px"></iframe><a class="wa" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p}">افتح في خرائط Google</a>`}
+function watch(){if(unsub||!oid)return;unsub=firebase.firestore().collection("tracking").doc(oid).onSnapshot(d=>{loc=d.exists?d.data():null;const t=$("#trk");if(t)t.innerHTML=trackHtml()},()=>{unsub=null})}
+setInterval(()=>{const t=$("#trk");if(t&&loc)t.innerHTML=trackHtml()},60000);
+function draw(){
+ let h="",b="";
+ if(view==="menu"){
+  h=`<h1>ذلحين</h1><p>كل طلباتك في التربة توصل لباب البيت</p><div class="tabs">${["الكل",...new Set(menu.map(m=>m[0])),"وصل لي"].map(c=>`<button data-cat="${c}" class="${c===cat?"on":""}">${c}</button>`).join("")}</div>`+(cat==="وصل لي"?`<h2>وش نوصل لك؟</h2><form id="f"><input required placeholder="الغرض المطلوب" aria-label="الغرض"><input required placeholder="من أين نستلمه؟" aria-label="مكان الاستلام"><input required placeholder="إلى أين؟ اذكر أقرب معلم" aria-label="مكان التسليم"><input required type="tel" placeholder="رقم الجوال" aria-label="رقم الجوال"><p>رسوم التوصيل تُحدد حسب المسافة. </p><button class="wide">أرسل الطلب</button></form>`:menu.map((m,i)=>cat==="الكل"||m[0]===cat?row(m,i):"").join("")+(cat==="سوبر ماركت"?market():""));
+  if(sum())b=`<button data-go="cart">عرض السلة (${sum()} ر.ي)</button>`;
+ }else if(view==="cart"){
+  h=`<button data-go="menu">رجوع للقائمة</button><h2>سلتك</h2>`+(sum()?menu.map((m,i)=>cart[i]?row(m,i):"").join("")+`<div class="total"><span>الإجمالي</span><span id="tot">${totalText()}</span></div><h2>بيانات التوصيل</h2><form id="f"><input required name="n" placeholder="الاسم" aria-label="الاسم"><input required type="tel" placeholder="رقم الجوال" aria-label="رقم الجوال"><input required placeholder="الحي أو القرية وأقرب معلم" aria-label="العنوان">${geoHtml()}<p>الدفع عند الاستلام.</p><button class="wide">أرسل الطلب</button></form>`:"<p>السلة فارغة، أضف طبقاً من الأقسام.</p>");
+ }else{
+  h=`<h2>وصلنا طلبك ✅</h2><p>سنتواصل معك لتأكيده.</p><h2>تتبع المندوب</h2><div id="trk">${trackHtml()}</div><button data-go="menu">رجوع للأقسام</button>`;
+ }
+ if(view==="menu"&&oid)h+=`<button class="wide" data-go="track">تتبع آخر طلب</button>`;
+ $("#app").innerHTML=h;if(view==="track")watch();$("#bar").innerHTML=b;
+}
+document.addEventListener("click",e=>{
+ const d=e.target.closest("button")?.dataset;if(!d)return;
+ if(d.chip){$("#item").value=d.chip+" ";$("#item").focus();return}
+ if(d.q){q=Math.max(1,q+ +d.q);$("#q").textContent=q;return}
+ if(d.push){push();return}
+ if(d.del){list.splice(+d.del,1);$("#list").innerHTML=listHtml();return}
+ if(d.geo){const f=$("#fee");if(!navigator.geolocation){f.textContent="متصفحك لا يدعم تحديد الموقع";return}f.textContent="جاري تحديد موقعك…";
+  navigator.geolocation.getCurrentPosition(p=>{geo=[p.coords.latitude,p.coords.longitude];const e=$("#fee"),t=$("#tot");if(e)e.textContent=feeText();if(t)t.textContent=totalText()},()=>{const e=$("#fee");if(e)e.textContent="تعذر تحديد الموقع. فعّل GPS، أو أرسل الطلب وسنؤكد السعر."},{enableHighAccuracy:true,timeout:15000});return}
+ if(d.add){cart[d.add]=Math.max(0,(cart[d.add]||0)+ +d.n)}
+ else if(d.cat)cat=d.cat;
+ else if(d.go){view=d.go}
+ else return;
+ draw();
+});
+document.addEventListener("input",e=>{const l=e.target.closest("#m")&&e.target.getAttribute("aria-label");if(l)vals[l]=e.target.value});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="item"){e.preventDefault();push()}});
+document.addEventListener("submit",e=>{
+ e.preventDefault();
+ const isM=e.target.id==="m";
+ if(isM){if($("#item").value.trim())push();if(!list.length){alert("أضف صنفاً واحداً على الأقل");$("#item").focus();return}}
+ const info=[...e.target.querySelectorAll("textarea,input,select")].map(x=>(x.getAttribute("aria-label")||x.placeholder)+": "+x.value);
+ const items=cat==="وصل لي"&&view==="menu"?["طلب وصل لي"]:isM?["طلب سوبر ماركت (السعر يحتاج تأكيد)",...list.map(x=>x.n+" × "+x.q),...menu.map((m,i)=>cart[i]?m[2]+" × "+cart[i]:"").filter(Boolean)]:[...menu.map((m,i)=>cart[i]?m[2]+" × "+cart[i]:"").filter(Boolean),"الإجمالي: "+totalText()];
+ const where=items[0]!=="طلب وصل لي"&&geo?["الموقع: https://maps.google.com/?q="+geo.join(","),feeText()]:[];
+ const text=[...items,...info,...where].join("\n");
+ const btn=e.target.querySelector("button");
+ if(text.length>=2000){alert("الطلب طويل جداً، اختصره من فضلك");return}
+ btn.disabled=true;btn.textContent="جاري الإرسال…";
+ firebase.firestore().collection("orders").add({text,status:"جديد",createdAt:firebase.firestore.FieldValue.serverTimestamp()})
+ .then(ref=>{if(unsub)unsub();unsub=null;loc=null;oid=ref.id;try{localStorage.setItem("oid",oid)}catch(e){}if(!(info.length&&items[0]==="طلب وصل لي"))cart={};if(isM)list=[];view="track";draw()})
+ .catch(()=>{btn.disabled=false;btn.textContent="أعد المحاولة";alert("لم يُرسل الطلب. تأكد من الإنترنت")});
+});
+draw();
+</script>
+</body>
+</html>
