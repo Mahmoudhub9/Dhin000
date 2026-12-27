@@ -3,6 +3,7 @@
 <style>body{font:16px/1.6 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px;background:#f3f7f4;color:#14241d}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #889;margin:4px 0}input{width:100%;box-sizing:border-box}button{background:#0f6b4a;color:#fff;border:0}.o{background:#fff;border-radius:14px;padding:12px;margin:10px 0;white-space:pre-wrap}.o a{display:inline-block;background:#fff;color:#0f6b4a;border:1px solid #0f6b4a;border-radius:10px;padding:8px 12px;margin:4px 0;text-decoration:none}.new{border:3px solid #ffc93c}</style></head><body>
 <h1>طلبات ذلحين</h1>
 <form id="login"><input id="em" type="email" placeholder="البريد" required><input id="pw" type="password" placeholder="كلمة المرور" required><button>دخول وتفعيل التنبيه</button></form>
+<details id="prices" hidden><summary><b>🥬 الخضار والفواكه المتوفرة</b></summary><p>أزل العلامة عن الصنف غير المتوفر.</p><div id="plist"></div><button id="psave" disabled>حفظ</button></details>
 <div id="list"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -11,6 +12,10 @@
 firebase.initializeApp({apiKey:"AIzaSyAxfQD4urKmT5W5LEE0i-fjsAqjt9ROVQY",authDomain:"dhalhin.firebaseapp.com",projectId:"dhalhin",appId:"1:632274797602:web:4e565e89b8cdbf8633367b"});
 const db=firebase.firestore(),$=i=>document.getElementById(i);
 let audio,first=true,stop;
+const VEG="طماطم:🍅,بطاطس:🥔,بصل:🧅,ثوم:🧄,بسباس (فلفل حار):🌶️,فلفل رومي:🫑,خيار:🥒,كوسا:🥒,جزر:🥕,كزبرة:🌿:حزمة,كراث:🌿:حزمة,نعناع:🌿:حزمة,بقدونس:🌿:حزمة,جرجير:🥬:حزمة,بامية:🌱,باذنجان:🍆,ليمون:🍋".split(","),FRUIT="موز:🍌,مانجو:🥭,برتقال:🍊,تفاح:🍎,باباي:🍈,جوافة:🍐,بطيخ (حبحب):🍉:حبة,شمام (خربز):🍈:حبة,عنب:🍇,رمان:🔴,تمر:🌴".split(","); const PRODUCE=[...VEG,...FRUIT].map(s=>{const [n,e,u="1 كيلو"]=s.split(":");return [n,e,u]}); 
+PRODUCE.forEach(([n,e])=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.checked=true;i.dataset.n=n;i.style.width="auto";l.style.display="block";l.append(i," "+e+" "+n);$("plist").append(l)});
+const priceDoc=db.collection("quotes").doc("prices");
+$("psave").onclick=()=>{const off=[...$("plist").querySelectorAll("input")].filter(i=>!i.checked).map(i=>i.dataset.n);priceDoc.set({off}).then(()=>alert("تم الحفظ")).catch(()=>alert("لم يُحفظ: تأكد من الإنترنت"))};
 const panels={},shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
 function panel(id,text){
  if(panels[id])return panels[id];
@@ -21,7 +26,7 @@ function panel(id,text){
  const t=text.match(/الإجمالي: (\d+) ر\.ي( \+ التوصيل)?/);if(t)goods.value=t[2]?t[1]:t[1]-fee.value;
  let storeImg="";
  db.collection("storeOrders").doc(id).onSnapshot(s=>{const v=s.data();if(!v)return;
-  st.textContent="الهايبر: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).map(x=>"\nغير متوفر "+x[0]+": "+x[1]).join("");
+  st.textContent="الهايبر: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).filter(x=>x[1]!=="متوفر").map(x=>"\n"+x[0]+": "+x[1]).join("");
   if(v.price)goods.value=v.price;if(v.img){storeImg=v.img;pic.src=v.img;pic.hidden=false}},()=>{});
  db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"")},()=>{});
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");
@@ -36,7 +41,8 @@ function beep(){if(!audio)return;const o=audio.createOscillator();o.connect(audi
 $("login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();
  firebase.auth().signInWithEmailAndPassword($("em").value,$("pw").value).catch(()=>alert("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 document.addEventListener("pointerdown",()=>{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume()});
-firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;if(!u)return;first=true;
+firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("prices").hidden=!u;if(!u)return;first=true;
+ priceDoc.get().then(d=>{const off=(d.exists&&d.data().off)||[];$("plist").querySelectorAll("input").forEach(i=>i.checked=!off.includes(i.dataset.n));$("psave").disabled=false}).catch(()=>alert("تعذر تحميل الأصناف، حدّث الصفحة"));
  stop=db.collection("orders").orderBy("createdAt","desc").limit(50).onSnapshot(q=>{
   if(!first&&q.docChanges().some(c=>c.type==="added"))beep();first=false;
   $("list").textContent=q.empty?"لا توجد طلبات بعد":"";
