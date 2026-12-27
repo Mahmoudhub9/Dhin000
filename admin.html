@@ -16,16 +16,17 @@ function panel(id,text){
  if(panels[id])return panels[id];
  const p=document.createElement("div"),st=document.createElement("div"),pic=document.createElement("img"),f=document.createElement("form"),rp=document.createElement("b");
  st.style.whiteSpace="pre-line";pic.style.cssText="max-width:100%";pic.hidden=true;pic.alt="صورة الفاتورة";
- f.innerHTML='<label>صورة الفاتورة (اتركها إن ظهرت صورة الهايبر) <input type="file" accept="image/*"></label><input type="number" min="0" placeholder="سعر الأغراض"><input type="number" min="0" required placeholder="سعر التوصيل"><button>أرسل الفاتورة للزبون</button>';
+ f.innerHTML='<label>صورة الفاتورة (اختيارية) <input type="file" accept="image/*"></label><input type="number" min="0" placeholder="سعر الأغراض"><input type="number" min="0" required placeholder="سعر التوصيل"><button>أرسل الفاتورة للزبون</button>';
  const [file,goods,fee]=f.querySelectorAll("input"),m=text.match(/التوصيل حوالي (\d+)/);if(m)fee.value=m[1];
+ const t=text.match(/الإجمالي: (\d+) ر\.ي( \+ التوصيل)?/);if(t)goods.value=t[2]?t[1]:t[1]-fee.value;
  let storeImg="";
  db.collection("storeOrders").doc(id).onSnapshot(s=>{const v=s.data();if(!v)return;
   st.textContent="الهايبر: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).map(x=>"\nغير متوفر "+x[0]+": "+x[1]).join("");
   if(v.price)goods.value=v.price;if(v.img){storeImg=v.img;pic.src=v.img;pic.hidden=false}},()=>{});
- db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":v.reply?"رد الزبون: "+v.reply:"أُرسلت الفاتورة، بانتظار الرد"},()=>{});
+ db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"")},()=>{});
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");
-  if(!file.files[0]&&!storeImg)return alert("اختر صورة الفاتورة");b.disabled=true;
-  try{const img=file.files[0]?await shrink(file.files[0]):storeImg;
+  if(!file.files[0]&&!storeImg&&!Number(goods.value)&&!text.includes("وصل لي"))return alert("اكتب سعر الأغراض أو اختر صورة الفاتورة");b.disabled=true;
+  try{const img=file.files[0]?await shrink(file.files[0]):storeImg||"";
    if(img.length>900000){alert("الصورة كبيرة، التقط صورة أقرب");return}
    await db.collection("quotes").doc(id).set({img,goods:Number(goods.value)||0,fee:Number(fee.value),reply:"",at:Date.now()});alert("أُرسلت الفاتورة للزبون")}
   catch(x){alert("لم تُرسل: تأكد من القواعد والإنترنت")}finally{b.disabled=false}};
@@ -41,7 +42,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;if(!
   $("list").textContent=q.empty?"لا توجد طلبات بعد":"";
   q.forEach(d=>{const x=d.data(),box=document.createElement("div");box.className="o"+(x.status==="جديد"?" new":"");
    box.textContent=(x.createdAt?x.createdAt.toDate().toLocaleString("ar"):"")+" — "+x.status+"\n"+x.text+"\n";
-   ["قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s});box.append(b," ")});
+   ["تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s});box.append(b," ")});
    const link=(t,h)=>{const a=document.createElement("a");a.textContent=t;a.href=h;a.target="_blank";a.rel="noopener";box.append(" ",a)};
    const m=(x.text||"").match(/q=(-?[\d.]+),(-?[\d.]+)/),p=(x.text||"").match(/(?:الجوال|الهاتف)[^:\n]*: *([+\d٠-٩ ]{6,})/);
    box.append("\n");
