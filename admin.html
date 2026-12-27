@@ -14,6 +14,7 @@ let audio,first=true,stop;
 function beep(){if(!audio)return;const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start();o.stop(audio.currentTime+.6)}
 $("login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();
  firebase.auth().signInWithEmailAndPassword($("em").value,$("pw").value).catch(()=>alert("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
+document.addEventListener("pointerdown",()=>{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume()});
 firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;if(!u)return;first=true;
  stop=db.collection("orders").orderBy("createdAt","desc").limit(50).onSnapshot(q=>{
   if(!first&&q.docChanges().some(c=>c.type==="added"))beep();first=false;

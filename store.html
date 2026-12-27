@@ -65,6 +65,7 @@ function card(x){
 }
 $("#login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();firebase.auth().signInWithEmailAndPassword($("#em").value,$("#pw").value).catch(()=>say("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 $("#open").onclick=()=>db.collection("shop").doc("status").set({open:!open}).catch(fail);
+document.addEventListener("pointerdown",()=>{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume()});
 firebase.auth().onAuthStateChanged(u=>{
  if(!u)return;$("#login").hidden=true;$("#open").hidden=false;
  db.collection("shop").doc("status").onSnapshot(s=>{open=!s.exists||s.data().open;$("#open").textContent=open?"المحل مفتوح (اضغط عند الانشغال)":"المحل مغلق (اضغط للفتح)"},fail);
