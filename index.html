@@ -57,13 +57,19 @@ const sum=()=>menu.reduce((t,m,i)=>t+m[4]*(cart[i]||0),0);
 const row=(m,i)=>`<div class="row"><i>${m[1]}</i><div><b>${m[2]}</b><p>${m[3]}</p><b>${m[4]} ر.ي</b></div><span class="qty">${cart[i]?`<button data-add="${i}" data-n="-1" aria-label="إنقاص">−</button><b>${cart[i]}</b>`:""}<button data-add="${i}" data-n="1" aria-label="إضافة">+</button></span></div>`;
 const esc=t=>t.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const listHtml=()=>list.map((x,i)=>`<div class="row"><div><b>${esc(x.n)}</b><p>الكمية: ${x.q}</p></div><button type="button" data-del="${i}">حذف</button></div>`).join("")||"<p>قائمتك فارغة، أضف أول صنف.</p>";
-const market=()=>`<h2>اكتب طلباتك</h2><div class="chips">${["رز","سكر","زيت","دقيق","ماء","حليب"].map(n=>`<button type="button" data-chip="${n}">${n}</button>`).join("")}</div><input id="item" aria-label="اسم الصنف" placeholder="اسم الصنف ووصفه، مثال: سكر 2 كيلو"><div class="total"><span>الكمية</span><span class="qty"><button type="button" data-q="-1" aria-label="إنقاص">−</button><b id="q">${q}</b><button type="button" data-q="1" aria-label="زيادة">+</button></span></div><button type="button" class="wide" data-push="1">أضف إلى القائمة</button><h2>قائمتك</h2><div id="list">${listHtml()}</div><form id="m"><h2>بيانات التوصيل</h2><select aria-label="إذا لم يتوفر صنف">${["اتصلوا بي","هاتوا بديلاً مشابهاً","احذفوه من الطلب"].map(o=>`<option ${vals["إذا لم يتوفر صنف"]===o?"selected":""}>${o}</option>`).join("")}</select>${[["الاسم","text"],["رقم الجوال","tel"],["الحي أو القرية وأقرب معلم","text"]].map(([l,t])=>`<input required type="${t}" aria-label="${l}" placeholder="${l}" value="${esc(vals[l]||"")}">`).join("")}${geoHtml()}<p>نرسل لك السعر مع التوصيل للموافقة قبل الشراء.</p><button class="wide">أرسل قائمتي</button></form>`;
+const market=()=>`<p id="shop" role="status"></p><h2>اكتب طلباتك</h2><div class="chips">${["رز","سكر","زيت","دقيق","ماء","حليب"].map(n=>`<button type="button" data-chip="${n}">${n}</button>`).join("")}</div><input id="item" aria-label="اسم الصنف" placeholder="اسم الصنف ووصفه، مثال: سكر 2 كيلو"><div class="total"><span>الكمية</span><span class="qty"><button type="button" data-q="-1" aria-label="إنقاص">−</button><b id="q">${q}</b><button type="button" data-q="1" aria-label="زيادة">+</button></span></div><button type="button" class="wide" data-push="1">أضف إلى القائمة</button><h2>قائمتك</h2><div id="list">${listHtml()}</div><form id="m"><h2>بيانات التوصيل</h2><select aria-label="إذا لم يتوفر صنف">${["اتصلوا بي","هاتوا بديلاً مشابهاً","احذفوه من الطلب"].map(o=>`<option ${vals["إذا لم يتوفر صنف"]===o?"selected":""}>${o}</option>`).join("")}</select>${[["الاسم","text"],["رقم الجوال","tel"],["الحي أو القرية وأقرب معلم","text"]].map(([l,t])=>`<input required type="${t}" aria-label="${l}" placeholder="${l}" value="${esc(vals[l]||"")}">`).join("")}${geoHtml()}<p>نرسل لك السعر مع التوصيل للموافقة قبل الشراء.</p><button class="wide">أرسل قائمتي</button></form>`;
 function push(){const el=$("#item"),n=el.value.trim();if(!n){el.focus();return}list.push({n,q});q=1;el.value="";$("#q").textContent=q;$("#list").innerHTML=listHtml()}
 let oid="",unsub=null,loc=null;
 try{oid=localStorage.getItem("oid")||""}catch(e){}
 function trackHtml(){if(!loc)return "<p>سيظهر موقع المندوب هنا عندما ينطلق بطلبك.</p>";const p=Number(loc.lat)+","+Number(loc.lng),m=Math.max(0,Math.round((Date.now()-loc.at)/60000));return `<p>آخر تحديث: ${m?"قبل "+m+" دقيقة":"الآن"}</p><iframe title="موقع المندوب" src="https://maps.google.com/maps?q=${p}&z=16&output=embed" style="width:100%;height:300px;border:0;border-radius:16px"></iframe><a class="wa" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p}">افتح في خرائط Google</a>`}
 function watch(){if(unsub||!oid)return;unsub=firebase.firestore().collection("tracking").doc(oid).onSnapshot(d=>{loc=d.exists?d.data():null;const t=$("#trk");if(t)t.innerHTML=trackHtml()},()=>{unsub=null})}
 setInterval(()=>{const t=$("#trk");if(t&&loc)t.innerHTML=trackHtml()},60000);
+let quote=null,qoff=null;
+function quoteHtml(){if(!quote)return "<p>ستظهر فاتورتك هنا بعد تجهيز السعر. اترك الصفحة مفتوحة أو ارجع إليها.</p>";const g=Number(quote.goods)||0,f=Number(quote.fee)||0;return (/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(quote.img)?`<img alt="صورة الفاتورة" src="${quote.img}" style="width:100%;border-radius:16px">`:"")+(g?`<div class="total"><span>الأغراض</span><span>${g} ر.ي</span></div>`:"")+`<div class="total"><span>التوصيل</span><span>${f} ر.ي</span></div>`+(g?`<div class="total"><span>الإجمالي</span><span>${g+f} ر.ي</span></div>`:"")+(quote.reply?`<p>ردك: ${quote.reply==="موافق"?"موافق ✅":"إلغاء"}</p>`:`<button class="wide" data-reply="موافق">موافق على السعر</button><p></p><button class="wide" data-reply="إلغاء">إلغاء الطلب</button>`)}
+function watchQuote(){if(qoff||!oid)return;qoff=firebase.firestore().collection("quotes").doc(oid).onSnapshot(d=>{quote=d.exists?d.data():null;const e=$("#quote");if(e)e.innerHTML=quoteHtml()},()=>{qoff=null})}
+let shopOpen=true;
+function paintShop(){const p=$("#shop");if(!p)return;p.textContent=shopOpen?"":"السوبر ماركت مغلق أو مشغول حالياً، حاول لاحقاً.";const b=$("#m button.wide:not([data-geo])");if(b)b.disabled=!shopOpen}
+firebase.firestore().collection("shop").doc("status").onSnapshot(d=>{shopOpen=!d.exists||d.data().open;paintShop()},()=>{});
 function draw(){
  let h="",b="";
  if(view==="menu"){
@@ -72,10 +78,10 @@ function draw(){
  }else if(view==="cart"){
   h=`<button data-go="menu">رجوع للقائمة</button><h2>سلتك</h2>`+(sum()?menu.map((m,i)=>cart[i]?row(m,i):"").join("")+`<div class="total"><span>الإجمالي</span><span id="tot">${totalText()}</span></div><h2>بيانات التوصيل</h2><form id="f"><input required name="n" placeholder="الاسم" aria-label="الاسم"><input required type="tel" placeholder="رقم الجوال" aria-label="رقم الجوال"><input required placeholder="الحي أو القرية وأقرب معلم" aria-label="العنوان">${geoHtml()}<p>الدفع عند الاستلام.</p><button class="wide">أرسل الطلب</button></form>`:"<p>السلة فارغة، أضف طبقاً من الأقسام.</p>");
  }else{
-  h=`<h2>وصلنا طلبك ✅</h2><p>سنتواصل معك لتأكيده.</p><h2>تتبع المندوب</h2><div id="trk">${trackHtml()}</div><button data-go="menu">رجوع للأقسام</button>`;
+  h=`<h2>وصلنا طلبك ✅</h2><p>سنتواصل معك لتأكيده.</p><h2>فاتورتك</h2><div id="quote">${quoteHtml()}</div><h2>تتبع المندوب</h2><div id="trk">${trackHtml()}</div><button data-go="menu">رجوع للأقسام</button>`;
  }
  if(view==="menu"&&oid)h+=`<button class="wide" data-go="track">تتبع آخر طلب</button>`;
- $("#app").innerHTML=h;if(view==="track")watch();$("#bar").innerHTML=b;
+ $("#app").innerHTML=h;paintShop();if(view==="track"){watch();watchQuote()}$("#bar").innerHTML=b;
 }
 document.addEventListener("click",e=>{
  const d=e.target.closest("button")?.dataset;if(!d)return;
@@ -85,6 +91,7 @@ document.addEventListener("click",e=>{
  if(d.del){list.splice(+d.del,1);$("#list").innerHTML=listHtml();return}
  if(d.geo){const f=$("#fee");if(!navigator.geolocation){f.textContent="متصفحك لا يدعم تحديد الموقع";return}f.textContent="جاري تحديد موقعك…";
   navigator.geolocation.getCurrentPosition(p=>{geo=[p.coords.latitude,p.coords.longitude];const e=$("#fee"),t=$("#tot");if(e)e.textContent=feeText();if(t)t.textContent=totalText()},()=>{const e=$("#fee");if(e)e.textContent="تعذر تحديد الموقع. فعّل GPS، أو أرسل الطلب وسنؤكد السعر."},{enableHighAccuracy:true,timeout:15000});return}
+ if(d.reply){firebase.firestore().collection("quotes").doc(oid).update({reply:d.reply}).catch(()=>alert("لم يُرسل ردك. تأكد من الإنترنت"));return}
  if(d.add){cart[d.add]=Math.max(0,(cart[d.add]||0)+ +d.n)}
  else if(d.cat)cat=d.cat;
  else if(d.go){view=d.go}
@@ -105,7 +112,7 @@ document.addEventListener("submit",e=>{
  if(text.length>=2000){alert("الطلب طويل جداً، اختصره من فضلك");return}
  btn.disabled=true;btn.textContent="جاري الإرسال…";
  firebase.firestore().collection("orders").add({text,status:"جديد",createdAt:firebase.firestore.FieldValue.serverTimestamp()})
- .then(ref=>{if(unsub)unsub();unsub=null;loc=null;oid=ref.id;try{localStorage.setItem("oid",oid)}catch(e){}if(!(info.length&&items[0]==="طلب وصل لي"))cart={};if(isM)list=[];view="track";draw()})
+ .then(ref=>{if(unsub)unsub();unsub=null;loc=null;if(qoff)qoff();qoff=null;quote=null;oid=ref.id;try{localStorage.setItem("oid",oid)}catch(e){}if(!(info.length&&items[0]==="طلب وصل لي"))cart={};if(isM)list=[];view="track";draw()})
  .catch(()=>{btn.disabled=false;btn.textContent="أعد المحاولة";alert("لم يُرسل الطلب. تأكد من الإنترنت")});
 });
 draw();

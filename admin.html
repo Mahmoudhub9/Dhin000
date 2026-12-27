@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة طلبات ذلحين</title>
-<style>body{font:16px/1.6 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px;background:#f3f7f4;color:#14241d}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #889;margin:4px 0}input{width:100%;box-sizing:border-box}button{background:#0f6b4a;color:#fff;border:0}.o{background:#fff;border-radius:14px;padding:12px;margin:10px 0;white-space:pre-wrap}.new{border:3px solid #ffc93c}</style></head><body>
+<style>body{font:16px/1.6 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px;background:#f3f7f4;color:#14241d}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #889;margin:4px 0}input{width:100%;box-sizing:border-box}button{background:#0f6b4a;color:#fff;border:0}.o{background:#fff;border-radius:14px;padding:12px;margin:10px 0;white-space:pre-wrap}.o a{display:inline-block;background:#fff;color:#0f6b4a;border:1px solid #0f6b4a;border-radius:10px;padding:8px 12px;margin:4px 0;text-decoration:none}.new{border:3px solid #ffc93c}</style></head><body>
 <h1>طلبات ذلحين</h1>
 <form id="login"><input id="em" type="email" placeholder="البريد" required><input id="pw" type="password" placeholder="كلمة المرور" required><button>دخول وتفعيل التنبيه</button></form>
 <div id="list"></div>
@@ -21,5 +21,13 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;if(!
   q.forEach(d=>{const x=d.data(),box=document.createElement("div");box.className="o"+(x.status==="جديد"?" new":"");
    box.textContent=(x.createdAt?x.createdAt.toDate().toLocaleString("ar"):"")+" — "+x.status+"\n"+x.text+"\n";
    ["قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s});box.append(b," ")});
+   const link=(t,h)=>{const a=document.createElement("a");a.textContent=t;a.href=h;a.target="_blank";a.rel="noopener";box.append(" ",a)};
+   const m=(x.text||"").match(/q=(-?[\d.]+),(-?[\d.]+)/),p=(x.text||"").match(/(?:الجوال|الهاتف)[^:\n]*: *([+\d٠-٩ ]{6,})/);
+   box.append("\n");
+   if(m)link("📍 افتح الموقع","https://www.google.com/maps?q="+m[1]+","+m[2]);
+   if(p)link("📞 اتصل بالزبون","tel:"+p[1].replace(/ /g,""));
+   link("🧾 الفاتورة والتوصيل","driver.html");
+   if((x.text||"").startsWith("طلب سوبر ماركت")){const b=document.createElement("button");b.textContent="🏪 أرسل للهايبر";
+    b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return alert("أُرسل من قبل");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>alert("وصل إلى الهايبر"))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
 </script></body></html>
