@@ -11,6 +11,26 @@
 firebase.initializeApp({apiKey:"AIzaSyAxfQD4urKmT5W5LEE0i-fjsAqjt9ROVQY",authDomain:"dhalhin.firebaseapp.com",projectId:"dhalhin",appId:"1:632274797602:web:4e565e89b8cdbf8633367b"});
 const db=firebase.firestore(),$=i=>document.getElementById(i);
 let audio,first=true,stop;
+const panels={},shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
+function panel(id,text){
+ if(panels[id])return panels[id];
+ const p=document.createElement("div"),st=document.createElement("div"),pic=document.createElement("img"),f=document.createElement("form"),rp=document.createElement("b");
+ st.style.whiteSpace="pre-line";pic.style.cssText="max-width:100%";pic.hidden=true;pic.alt="صورة الفاتورة";
+ f.innerHTML='<label>صورة الفاتورة (اتركها إن ظهرت صورة الهايبر) <input type="file" accept="image/*"></label><input type="number" min="0" placeholder="سعر الأغراض"><input type="number" min="0" required placeholder="سعر التوصيل"><button>أرسل الفاتورة للزبون</button>';
+ const [file,goods,fee]=f.querySelectorAll("input"),m=text.match(/التوصيل حوالي (\d+)/);if(m)fee.value=m[1];
+ let storeImg="";
+ db.collection("storeOrders").doc(id).onSnapshot(s=>{const v=s.data();if(!v)return;
+  st.textContent="الهايبر: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).map(x=>"\nغير متوفر "+x[0]+": "+x[1]).join("");
+  if(v.price)goods.value=v.price;if(v.img){storeImg=v.img;pic.src=v.img;pic.hidden=false}},()=>{});
+ db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":v.reply?"رد الزبون: "+v.reply:"أُرسلت الفاتورة، بانتظار الرد"},()=>{});
+ f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");
+  if(!file.files[0]&&!storeImg)return alert("اختر صورة الفاتورة");b.disabled=true;
+  try{const img=file.files[0]?await shrink(file.files[0]):storeImg;
+   if(img.length>900000){alert("الصورة كبيرة، التقط صورة أقرب");return}
+   await db.collection("quotes").doc(id).set({img,goods:Number(goods.value)||0,fee:Number(fee.value),reply:"",at:Date.now()});alert("أُرسلت الفاتورة للزبون")}
+  catch(x){alert("لم تُرسل: تأكد من القواعد والإنترنت")}finally{b.disabled=false}};
+ p.append(st,pic,f,rp);return panels[id]=p;
+}
 function beep(){if(!audio)return;const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start();o.stop(audio.currentTime+.6)}
 $("login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();
  firebase.auth().signInWithEmailAndPassword($("em").value,$("pw").value).catch(()=>alert("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
@@ -27,8 +47,9 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;if(!
    box.append("\n");
    if(m)link("📍 افتح الموقع","https://www.google.com/maps?q="+m[1]+","+m[2]);
    if(p)link("📞 اتصل بالزبون","tel:"+p[1].replace(/ /g,""));
-   link("🧾 الفاتورة والتوصيل","driver.html");
+   link("🛵 صفحة التوصيل","driver.html");
    if((x.text||"").startsWith("طلب سوبر ماركت")){const b=document.createElement("button");b.textContent="🏪 أرسل للهايبر";
     b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return alert("أُرسل من قبل");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>alert("وصل إلى الهايبر"))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
+   box.append(panel(d.id,x.text||""));
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
 </script></body></html>

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>ذلحين — المندوب والفواتير</title>
+<title>ذلحين — المندوب</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{color-scheme:light;--bg:#f3f7f4;--card:#fff;--ink:#14241d;--mute:#586a61;--brand:#0f6b4a;--on:#fff;--hot:#ffc93c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -35,7 +35,7 @@ input,textarea,select{width:100%;background:var(--card);color:var(--ink);border-
 </head>
 <body>
 <main>
-<h1>المندوب والفواتير</h1>
+<h1>المندوب</h1>
 <form id="login"><input id="em" type="email" required placeholder="البريد"><input id="pw" type="password" required placeholder="كلمة المرور"><button class="wide">دخول</button></form>
 <p id="msg" style="position:sticky;top:0;background:var(--bg,Canvas)"></p>
 <div id="list"></div>
@@ -69,33 +69,18 @@ function start(id){
 const say=t=>{$("#msg").textContent=t};
 const shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
 function card(o){
- const c=document.createElement("div");c.className="row";c.style.display="block";
+ const c=document.createElement("div");c.className="row";c.style.display="block";c.id="c"+o.id;
  const t=document.createElement("p");t.style.whiteSpace="pre-line";t.textContent=o.text;
- const st=document.createElement("b");st.id="s"+o.id;
- const f=document.createElement("form");
- f.innerHTML='<label>صورة الفاتورة<input type="file" accept="image/*" required></label><input type="number" min="0" placeholder="سعر الأغراض (اختياري)"><input type="number" min="0" required placeholder="سعر التوصيل"><button class="wide">أرسل للزبون</button>';
- const [file,goods,fee]=f.querySelectorAll("input"),m=o.text.match(/التوصيل حوالي (\d+)/);if(m)fee.value=m[1];
- f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");b.disabled=true;
-  try{const img=file.files[0]?await shrink(file.files[0]):stored[o.id];if(img.length>900000){say("الصورة كبيرة، التقط صورة أقرب");return}
-   await db.collection("quotes").doc(o.id).set({img,goods:Number(goods.value)||0,fee:Number(fee.value),reply:"",at:Date.now()});say("أُرسلت الفاتورة")}
-  catch(x){say("لم تُرسل: تأكد من قواعد Firebase والإنترنت")}
-  finally{b.disabled=false}};
  const go=document.createElement("button");go.type="button";go.className="wide";go.onclick=()=>active===o.id?stop():start(o.id);tbtn[o.id]=go;
- const sh=document.createElement("p");sh.style.whiteSpace="pre-line";c.insertBefore(sh,null);
- db.collection("storeOrders").doc(o.id).onSnapshot(s=>{const v=s.data();if(!v)return;
-  sh.textContent="الهايبر: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).map(m=>"\nغير متوفر "+m[0]+": "+m[1]).join("");
-  if(v.price)goods.value=v.price;if(v.img){stored[o.id]=v.img;file.required=false}},()=>{});
- c.id="c"+o.id;c.append(t,st,f,go);paint();return c;
+ c.append(t,go);paint();return c;
 }
-function replies(){orders.forEach(o=>{const e=$("#s"+o.id),q=quotes[o.id];if(e)e.textContent=!q?"":q.reply?"رد الزبون: "+q.reply:"أُرسلت الفاتورة، بانتظار الرد"})}
 $("#login").onsubmit=e=>{e.preventDefault();firebase.auth().signInWithEmailAndPassword($("#em").value,$("#pw").value).catch(()=>say("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 const seen={};
 firebase.auth().onAuthStateChanged(u=>{
  if(!u)return;$("#login").hidden=true;
  db.collection("orders").orderBy("createdAt","desc").limit(15).onSnapshot(q=>{
   orders=q.docs.map(d=>({id:d.id,...d.data()}));
-  orders.slice().reverse().forEach(o=>{if(seen[o.id])return;seen[o.id]=1;$("#list").prepend(card(o));
-   db.collection("quotes").doc(o.id).onSnapshot(d=>{quotes[o.id]=d.data();replies()},()=>{})});
+  orders.slice().reverse().forEach(o=>{if(seen[o.id])return;seen[o.id]=1;$("#list").prepend(card(o));});
   orders.forEach(o=>{const c=$("#c"+o.id),done=o.status==="تم التوصيل"||o.status==="ملغي";if(c)c.hidden=done;if(done&&active===o.id)stop()});
  },()=>say("تعذر قراءة الطلبات"));
 });

@@ -56,7 +56,7 @@ function card(x){
  const c=el("div");c.className="row";c.style.display="block";const ref=db.collection("storeOrders").doc(x.id);
  const h=el("b"),take=el("button","استلمت الطلب"),f=el("form");take.className="wide";take.onclick=()=>ref.update({state:"استلمت"}).catch(fail);
  const miss=x.items.map(t=>{const l=el("label",t),i=el("input");i.placeholder="غير متوفر؟ اكتب البديل أو: لا يوجد";i.value=(x.missing||{})[t]||"";l.append(i);f.append(l);return [t,i]});
- const file=el("input"),price=el("input"),go=el("button","جاهز");file.type="file";file.accept="image/*";price.type="number";price.min=0;price.required=true;price.placeholder="سعر الأغراض";go.className="wide";
+ const file=el("input"),price=el("input"),go=el("button","جاهز");file.type="file";file.required=true;file.accept="image/*";price.type="number";price.min=0;price.required=true;price.placeholder="سعر الأغراض";go.className="wide";
  f.append(el("p","صورة الفاتورة"),file,price,go);
  f.onsubmit=async e=>{e.preventDefault();go.disabled=true;
   try{const u={state:"جاهز",price:Number(price.value),missing:Object.fromEntries(miss.filter(m=>m[1].value.trim()).map(m=>[m[0],m[1].value.trim()]))};
