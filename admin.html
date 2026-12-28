@@ -12,11 +12,15 @@
 firebase.initializeApp({apiKey:"AIzaSyAxfQD4urKmT5W5LEE0i-fjsAqjt9ROVQY",authDomain:"dhalhin.firebaseapp.com",projectId:"dhalhin",appId:"1:632274797602:web:4e565e89b8cdbf8633367b"});
 const db=firebase.firestore(),$=i=>document.getElementById(i);
 let audio,first=true,stop;
-const VEG="طماطم:🍅,بطاطس:🥔,بصل:🧅,ثوم:🧄,بسباس (فلفل حار):🌶️,فلفل رومي:🫑,خيار:🥒,كوسا:🥒,جزر:🥕,كزبرة:🌿:حزمة,كراث:🌿:حزمة,نعناع:🌿:حزمة,بقدونس:🌿:حزمة,جرجير:🥬:حزمة,بامية:🌱,باذنجان:🍆,ليمون:🍋".split(","),FRUIT="موز:🍌,مانجو:🥭,برتقال:🍊,تفاح:🍎,باباي:🍈,جوافة:🍐,بطيخ (حبحب):🍉:حبة,شمام (خربز):🍈:حبة,عنب:🍇,رمان:🔴,تمر:🌴".split(","); const PRODUCE=[...VEG,...FRUIT].map(s=>{const [n,e,u="1 كيلو"]=s.split(":");return [n,e,u]}); 
-PRODUCE.forEach(([n,e])=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.checked=true;i.dataset.n=n;i.style.width="auto";l.style.display="block";l.append(i," "+e+" "+n);$("plist").append(l)});
+const VEG="طماطم:🍅,بطاطس:🥔,بصل:🧅,ثوم:🧄,بسباس (فلفل حار):🌶️,فلفل رومي:🫑,خيار:🥒,كوسا:🥒,جزر:🥕,كزبرة:🌿:حزمة,كراث:🌿:حزمة,نعناع:🌿:حزمة,بقدونس:🌿:حزمة,جرجير:🥬:حزمة,بامية:🌱,باذنجان:🍆,ليمون:🍋,خس:🥬,ملفوف (كوبيش):🥬,قرنبيط (زهرة):🥦,فجل:🌱:حزمة,دباء (قرع):🎃,ملوخية:🌿:حزمة,فاصوليا خضراء:🫛".split(","),FRUIT="موز:🍌,مانجو:🥭,برتقال:🍊,تفاح:🍎,باباي (عمب الفلفل):🍈:حبة,جوافة:🍐,بطيخ (حبحب):🍉:حبة,شمام (خربز):🍈:حبة,عنب:🍇,رمان:🔴,تمر:🌴,يوسفي:🍊,خوخ:🍑,تين:🟣,أناناس:🍍".split(","); const PRODUCE=[...VEG,...FRUIT].map(s=>{const [n,e,u="1 كيلو"]=s.split(":");return [n,e,u]}); 
+const picDoc=db.collection("quotes").doc("pics"),sizeInputs={};
+PRODUCE.forEach(([n,e,u])=>{const l=document.createElement("label"),i=document.createElement("input");i.type="checkbox";i.checked=true;i.dataset.n=n;i.style.width="auto";l.style.display="block";l.append(i," "+e+" "+n);$("plist").append(l);
+ if(u==="حبة")sizeInputs[n]=["كبيرة","متوسطة","صغيرة"].map(z=>{const x=document.createElement("input");x.type="number";x.min=0;x.placeholder="سعر ال"+z;$("plist").append(x);return x});
+ const c=document.createElement("label"),f=document.createElement("input");f.type="file";f.accept="image/*";c.append("📷 صورة "+n,f);$("plist").append(c);
+ f.onchange=async()=>{if(!f.files[0])return;try{const img=await shrink(f.files[0],200);await picDoc.set({m:{[n]:img}},{merge:true});alert("حُفظت صورة "+n)}catch(x){alert("لم تُحفظ الصورة")}}});
 const priceDoc=db.collection("quotes").doc("prices");
-$("psave").onclick=()=>{const off=[...$("plist").querySelectorAll("input")].filter(i=>!i.checked).map(i=>i.dataset.n);priceDoc.set({off}).then(()=>alert("تم الحفظ")).catch(()=>alert("لم يُحفظ: تأكد من الإنترنت"))};
-const panels={},shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
+$("psave").onclick=()=>{const off=[...$("plist").querySelectorAll("input[type=checkbox]")].filter(i=>!i.checked).map(i=>i.dataset.n);const s={};Object.entries(sizeInputs).forEach(([n,a])=>s[n]=a.map(x=>Number(x.value)||0));priceDoc.set({off,s}).then(()=>alert("تم الحفظ")).catch(()=>alert("لم يُحفظ: تأكد من الإنترنت"))};
+const panels={},shrink=(file,max=1200)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
 function panel(id,text){
  if(panels[id])return panels[id];
  const p=document.createElement("div"),st=document.createElement("div"),pic=document.createElement("img"),f=document.createElement("form"),rp=document.createElement("b");
@@ -42,7 +46,7 @@ $("login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||windo
  firebase.auth().signInWithEmailAndPassword($("em").value,$("pw").value).catch(()=>alert("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 document.addEventListener("pointerdown",()=>{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume()});
 firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("prices").hidden=!u;if(!u)return;first=true;
- priceDoc.get().then(d=>{const off=(d.exists&&d.data().off)||[];$("plist").querySelectorAll("input").forEach(i=>i.checked=!off.includes(i.dataset.n));$("psave").disabled=false}).catch(()=>alert("تعذر تحميل الأصناف، حدّث الصفحة"));
+ priceDoc.get().then(d=>{const off=(d.exists&&d.data().off)||[];$("plist").querySelectorAll("input[type=checkbox]").forEach(i=>i.checked=!off.includes(i.dataset.n));const s=(d.exists&&d.data().s)||{};Object.entries(sizeInputs).forEach(([n,a])=>a.forEach((x,k)=>x.value=(s[n]||[])[k]||""));$("psave").disabled=false}).catch(()=>alert("تعذر تحميل الأصناف، حدّث الصفحة"));
  stop=db.collection("orders").orderBy("createdAt","desc").limit(50).onSnapshot(q=>{
   if(!first&&q.docChanges().some(c=>c.type==="added"))beep();first=false;
   $("list").textContent=q.empty?"لا توجد طلبات بعد":"";
