@@ -3,6 +3,7 @@
 <style>body{font:16px/1.6 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px;background:#f3f7f4;color:#14241d}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #889;margin:4px 0}input{width:100%;box-sizing:border-box}button{background:#0f6b4a;color:#fff;border:0}.o{background:#fff;border-radius:14px;padding:12px;margin:10px 0;white-space:pre-wrap}.o a{display:inline-block;background:#fff;color:#0f6b4a;border:1px solid #0f6b4a;border-radius:10px;padding:8px 12px;margin:4px 0;text-decoration:none}.new{border:3px solid #ffc93c}</style></head><body>
 <h1>طلبات ذلحين</h1>
 <form id="login"><input id="em" type="email" placeholder="البريد" required><input id="pw" type="password" placeholder="كلمة المرور" required><button>دخول وتفعيل التنبيه</button></form>
+<button type="button" id="ringtest">🔔 تجربة تنبيه الهايبر (نسخة 3)</button>
 <details id="prices" hidden><summary><b>🥬 الخضار والفواكه المتوفرة</b></summary><p>أزل العلامة عن الصنف غير المتوفر.</p><div id="plist"></div><button id="psave" disabled>حفظ</button></details>
 <div id="list"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -20,6 +21,8 @@ PRODUCE.forEach(([n,e,u])=>{const l=document.createElement("label"),i=document.c
  f.onchange=async()=>{if(!f.files[0])return;try{const img=await shrink(f.files[0],200);await picDoc.set({m:{[n]:img}},{merge:true});alert("حُفظت صورة "+n)}catch(x){alert("لم تُحفظ الصورة")}}});
 const priceDoc=db.collection("quotes").doc("prices");
 $("psave").onclick=()=>{const off=[...$("plist").querySelectorAll("input[type=checkbox]")].filter(i=>!i.checked).map(i=>i.dataset.n);const s={};Object.entries(sizeInputs).forEach(([n,a])=>s[n]=a.map(x=>Number(x.value)||0));priceDoc.set({off,s}).then(()=>alert("تم الحفظ")).catch(()=>alert("لم يُحفظ: تأكد من الإنترنت"))};
+const ring=ok=>fetch("https://ntfy.sh/dhalhin-hyper-k7q4m9x2?priority=5&tags=shopping_cart",{method:"POST",body:"طلب جديد في ذلحين، افتح صفحة الهايبر",keepalive:true}).then(q=>alert(q.ok?ok:"لم يُرسل التنبيه، رمز الخطأ "+q.status)).catch(e=>alert("لم يُرسل التنبيه: "+e.message));
+$("ringtest").onclick=()=>ring("أُرسل التنبيه بنجاح");
 const panels={},shrink=(file,max=1200)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
 function panel(id,text){
  if(panels[id])return panels[id];
@@ -60,7 +63,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
    if(p)link("📞 اتصل بالزبون","tel:"+p[1].replace(/ /g,""));
    link("🛵 صفحة التوصيل","driver.html");
    if((x.text||"").startsWith("طلب سوبر ماركت")){const b=document.createElement("button");b.textContent="🏪 أرسل للهايبر";
-    b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return alert("أُرسل من قبل");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>fetch("https://ntfy.sh/dhalhin-hyper-k7q4m9x2?priority=5&tags=shopping_cart",{method:"POST",body:"طلب جديد في ذلحين، افتح صفحة الهايبر",keepalive:true}).then(q=>{if(!q.ok)throw 0;alert("وصل إلى الهايبر")}).catch(()=>alert("وصل الطلب للهايبر، لكن لم يُرسل التنبيه: اتصل به")))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
+    b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return ring("الطلب عند الهايبر، وأُعيد التنبيه");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>ring("وصل الطلب للهايبر، ورن جواله"))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
    box.append(panel(d.id,x.text||""));
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
 </script></body></html>
