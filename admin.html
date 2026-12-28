@@ -60,7 +60,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
    if(p)link("📞 اتصل بالزبون","tel:"+p[1].replace(/ /g,""));
    link("🛵 صفحة التوصيل","driver.html");
    if((x.text||"").startsWith("طلب سوبر ماركت")){const b=document.createElement("button");b.textContent="🏪 أرسل للهايبر";
-    b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return alert("أُرسل من قبل");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>alert("وصل إلى الهايبر"))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
+    b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return alert("أُرسل من قبل");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>fetch("https://ntfy.sh/dhalhin-hyper-k7q4m9x2?priority=5&tags=shopping_cart",{method:"POST",body:"طلب جديد في ذلحين، افتح صفحة الهايبر",keepalive:true}).then(q=>{if(!q.ok)throw 0;alert("وصل إلى الهايبر")}).catch(()=>alert("وصل الطلب للهايبر، لكن لم يُرسل التنبيه: اتصل به")))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
    box.append(panel(d.id,x.text||""));
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
 </script></body></html>
