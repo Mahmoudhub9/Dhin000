@@ -5,6 +5,8 @@
 <form id="login"><input id="em" type="email" placeholder="البريد" required><input id="pw" type="password" placeholder="كلمة المرور" required><button>دخول وتفعيل التنبيه</button></form>
 <button type="button" id="ringtest">🔔 تجربة تنبيه الهايبر (نسخة 4)</button>
 <details id="prices" hidden><summary><b>🥬 الخضار والفواكه المتوفرة</b></summary><p>أزل العلامة عن الصنف غير المتوفر.</p><div id="plist"></div><button id="psave" disabled>حفظ</button></details>
+<details id="shops" hidden><summary><b>🏪 المحلات</b></summary><p>أنشئ حساب المحل في Firebase ثم الصق الـ UID هنا.</p>
+<form id="addshop"><input id="sname" placeholder="اسم المحل" required><select id="stype"><option>مطعم</option><option>هايبر</option><option>خضار وفواكه</option><option>صيدلية</option></select><input id="suid" placeholder="UID حساب المحل" required><button>حفظ المحل</button></form><div id="slist"></div></details>
 <div id="list"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -24,6 +26,9 @@ $("psave").onclick=()=>{const off=[...$("plist").querySelectorAll("input[type=ch
 const ringUrl="https://ntfy.sh/dhalhin-hyper-k7q4m9x2/publish?priority=5&tags=shopping_cart&message="+encodeURIComponent("طلب جديد في ذلحين، افتح صفحة الهايبر");
 const ring=ok=>fetch(ringUrl+"&t="+Date.now(),{mode:"no-cors",cache:"no-store"}).then(()=>alert(ok)).catch(()=>{let a=$("ringlink");if(!a){a=document.createElement("a");a.id="ringlink";a.target="_blank";a.rel="noopener";a.textContent="⚠️ اضغط هنا لإرسال التنبيه للهايبر";a.style.cssText="position:fixed;bottom:12px;left:12px;right:12px;z-index:99;padding:16px;text-align:center;background:#ffc93c;color:#000;border-radius:14px;font-weight:bold";a.onclick=()=>setTimeout(()=>a.remove(),300);document.body.append(a)}a.href=ringUrl+"&t="+Date.now()});
 $("ringtest").onclick=()=>ring("أُرسل التنبيه بنجاح");
+let shops=[];const selects=new Set();
+const fill=sel=>{const v=sel.value;sel.textContent="";[{id:"",name:"الهايبر الحالي"},...shops].forEach(x=>sel.add(new Option(x.name+(x.type?" ("+x.type+")":""),x.id)));sel.value=v};
+$("addshop").onsubmit=e=>{e.preventDefault();db.collection("shops").doc($("suid").value.trim()).set({name:$("sname").value.trim(),type:$("stype").value},{merge:true}).then(()=>{e.target.reset();alert("حُفظ المحل")}).catch(()=>alert("لم يُحفظ: تأكد من قواعد Firebase"))};
 const panels={},shrink=(file,max=1200)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
 function panel(id,text){
  if(panels[id])return panels[id];
@@ -34,7 +39,7 @@ function panel(id,text){
  const t=text.match(/الإجمالي: (\d+) ر\.ي( \+ التوصيل)?/);if(t)goods.value=t[2]?t[1]:t[1]-fee.value;
  let storeImg="";
  db.collection("storeOrders").doc(id).onSnapshot(s=>{const v=s.data();if(!v)return;
-  st.textContent="الهايبر: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).filter(x=>x[1]!=="متوفر").map(x=>"\n"+x[0]+": "+x[1]).join("");
+  st.textContent="المحل: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).filter(x=>x[1]!=="متوفر").map(x=>"\n"+x[0]+": "+x[1]).join("");
   if(v.price)goods.value=v.price;if(v.img){storeImg=v.img;pic.src=v.img;pic.hidden=false}},()=>{});
  db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"")},()=>{});
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");
@@ -49,7 +54,8 @@ function beep(){if(!audio)return;const o=audio.createOscillator();o.connect(audi
 $("login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();
  firebase.auth().signInWithEmailAndPassword($("em").value,$("pw").value).catch(()=>alert("البريد أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 document.addEventListener("pointerdown",()=>{if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==="suspended")audio.resume()});
-firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("prices").hidden=!u;if(!u)return;first=true;
+firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("prices").hidden=!u;$("shops").hidden=!u;if(!u)return;first=true;
+ db.collection("shops").onSnapshot(q=>{shops=q.docs.map(d=>({id:d.id,...d.data()}));$("slist").textContent=shops.map(x=>x.name+" — "+x.type).join("، ");selects.forEach(fill)},()=>{});
  priceDoc.get().then(d=>{const off=(d.exists&&d.data().off)||[];$("plist").querySelectorAll("input[type=checkbox]").forEach(i=>i.checked=!off.includes(i.dataset.n));const s=(d.exists&&d.data().s)||{};Object.entries(sizeInputs).forEach(([n,a])=>a.forEach((x,k)=>x.value=(s[n]||[])[k]||""));$("psave").disabled=false}).catch(()=>alert("تعذر تحميل الأصناف، حدّث الصفحة"));
  stop=db.collection("orders").orderBy("createdAt","desc").limit(50).onSnapshot(q=>{
   if(!first&&q.docChanges().some(c=>c.type==="added"))beep();first=false;
@@ -63,8 +69,13 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
    if(m)link("📍 افتح الموقع","https://www.google.com/maps?q="+m[1]+","+m[2]);
    if(p)link("📞 اتصل بالزبون","tel:"+p[1].replace(/ /g,""));
    link("🛵 صفحة التوصيل","driver.html");
-   if((x.text||"").startsWith("طلب سوبر ماركت")){const b=document.createElement("button");b.textContent="🏪 أرسل للهايبر";
-    b.onclick=()=>{const r=db.collection("storeOrders").doc(d.id);r.get().then(s=>{if(s.exists)return ring("الطلب عند الهايبر، وأُعيد التنبيه");return r.set({items:x.text.split("\n").filter(l=>/ × \d+$/.test(l)),state:"جديد",at:Date.now()}).then(()=>ring("وصل الطلب للهايبر، ورن جواله"))}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};box.append(" ",b)}
+   const sel=document.createElement("select"),go=document.createElement("button");go.textContent="🏪 أرسل للمحل";fill(sel);selects.add(sel);
+   go.onclick=()=>{const shop=shops.find(v=>v.id===sel.value),hyper=!shop||shop.type==="هايبر",r=db.collection("storeOrders").doc(d.id);
+    const items=(x.text||"").split("\n").filter(l=>/ × \d+$/.test(l));if(!items.length)return alert("لا توجد أصناف يمكن إرسالها في هذا الطلب");
+    r.get().then(o=>{if(o.exists&&(o.data().shopId||"")!==sel.value)return alert("الطلب أُرسل سابقاً إلى محل آخر");
+     const done=()=>hyper?ring("وصل الطلب للهايبر"):alert("وصل الطلب إلى "+shop.name);
+     if(o.exists)return done();return r.set({items,state:"جديد",at:Date.now(),...(shop?{shopId:shop.id}:{})}).then(done)}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};
+   box.append(" ",sel,go);
    box.append(panel(d.id,x.text||""));
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
 </script></body></html>
