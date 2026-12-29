@@ -62,7 +62,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
   $("list").textContent=q.empty?"لا توجد طلبات بعد":"";
   q.forEach(d=>{const x=d.data(),box=document.createElement("div");box.className="o"+(x.status==="جديد"?" new":"");
    box.textContent=(x.createdAt?x.createdAt.toDate().toLocaleString("ar"):"")+" — "+x.status+"\n"+x.text+"\n";
-   ["تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s});box.append(b," ")});
+   ["تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s}).then(()=>s==="تم الدفع"&&db.collection("quotes").doc(d.id).set({paid:true},{merge:true}).then(()=>alert("وصل تأكيد الدفع للعميل"))).catch(()=>alert("لم يُرسل: تأكد من الإنترنت"));box.append(b," ")});
    const link=(t,h)=>{const a=document.createElement("a");a.textContent=t;a.href=h;a.target="_blank";a.rel="noopener";box.append(" ",a)};
    const m=(x.text||"").match(/q=(-?[\d.]+),(-?[\d.]+)/),p=(x.text||"").match(/(?:الجوال|الهاتف)[^:\n]*: *([+\d٠-٩ ]{6,})/);
    box.append("\n");
