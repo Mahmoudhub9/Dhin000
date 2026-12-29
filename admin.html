@@ -72,9 +72,9 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
    const sel=document.createElement("select"),go=document.createElement("button");go.textContent="🏪 أرسل للمحل";fill(sel);selects.add(sel);
    go.onclick=()=>{const shop=shops.find(v=>v.id===sel.value),hyper=!shop||shop.type==="هايبر",r=db.collection("storeOrders").doc(d.id);
     const items=(x.text||"").split("\n").filter(l=>/ × \d+$/.test(l));if(!items.length)return alert("لا توجد أصناف يمكن إرسالها في هذا الطلب");
-    r.get().then(o=>{if(o.exists&&(o.data().shopId||"")!==sel.value)return alert("الطلب أُرسل سابقاً إلى محل آخر");
+    r.get().then(o=>{const no=o.exists&&String(o.data().state).startsWith("مرفوض");if(o.exists&&!no&&(o.data().shopId||"")!==sel.value)return alert("الطلب أُرسل سابقاً إلى محل آخر");
      const done=()=>hyper?ring("وصل الطلب للهايبر"):alert("وصل الطلب إلى "+shop.name);
-     if(o.exists)return done();return r.set({items,state:"جديد",at:Date.now(),...(shop?{shopId:shop.id}:{})}).then(done)}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};
+     if(o.exists&&!no)return done();return r.set({items,state:"جديد",at:Date.now(),...(shop?{shopId:shop.id}:{})}).then(done)}).catch(()=>alert("لم يُرسل: تأكد من القواعد والإنترنت"))};
    box.append(" ",sel,go);
    box.append(panel(d.id,x.text||""));
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
