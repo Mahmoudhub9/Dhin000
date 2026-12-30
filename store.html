@@ -38,7 +38,7 @@ input,textarea,select{width:100%;background:var(--card);color:var(--ink);border-
 <h1 id="title">ذلحين للتجار</h1><button id="open" class="wide" hidden></button><h2 id="sum"></h2>
 <form id="login"><input id="em" type="text" autocapitalize="none" required placeholder="اسم المستخدم"><input id="pw" type="password" required placeholder="كلمة المرور"><button class="wide">دخول</button></form>
 <p id="msg" style="position:sticky;top:0;background:var(--bg,Canvas)"></p>
-<nav id="tabs" style="display:flex;gap:4px"><button data-t="0">جديدة</button><button data-t="1">قيد التجهيز</button><button data-t="2">جاهزة</button><button data-t="3">المبيعات</button></nav>
+<nav id="tabs" style="display:flex;gap:4px"><button data-t="0">جديدة</button><button data-t="1">قيد التنفيذ</button><button data-t="2">جاهزة</button><button data-t="3">المبيعات</button></nav>
 <div id="report" hidden></div>
 <div id="list"></div>
 </main>
@@ -55,7 +55,7 @@ setInterval(beep,2500);
 const shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.6))};i.onerror=no;i.src=URL.createObjectURL(file)});
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 let tab=0;
-const group=s=>s==="جديد"?0:s==="استلمت"?1:2,num=id=>"#"+id.slice(-4).toUpperCase();
+const group=s=>s==="جديد"?0:["استلمت","مسعّر","مدفوع"].includes(s)?1:2,num=id=>"#"+id.slice(-4).toUpperCase();
 function show(){
  list.forEach(x=>{if(cards[x.id])cards[x.id].c.style.display=group(x.state)===tab?"block":"none"});
  $("#report").hidden=tab!==3;if(tab!==3)return;$("#report").textContent="";
@@ -68,14 +68,15 @@ function card(x){
  const c=el("div");c.className="row";c.style.display="block";const ref=db.collection("storeOrders").doc(x.id);
  const h=el("b"),take=el("button","استلمت الطلب"),f=el("form");take.className="wide";take.onclick=()=>ref.update({state:"استلمت"}).catch(fail);
  const miss=x.items.map(t=>{const l=el("label",t),i=el("input");i.placeholder="غير متوفر؟ اكتب البديل أو: لا يوجد";i.value=(x.missing||{})[t]||"";l.append(i);f.append(l);return [t,i]});
- const file=el("input"),price=el("input"),go=el("button","جاهز");file.type="file";file.required=true;file.accept="image/*";price.type="number";price.min=0;price.required=true;price.placeholder="سعر الأغراض";go.className="wide";
- f.append(el("p","صورة الفاتورة"),file,price,go);
+ const file=el("input"),price=el("input"),go=el("button","أرسل السعر للمدير");file.type="file";file.accept="image/*";price.type="number";price.min=0;price.required=true;price.placeholder="سعر الأغراض";go.className="wide";
+ f.append(el("p","صورة الفاتورة (اختيارية)"),file,price,go);
+ const done=el("button","جاهز");done.className="wide";done.onclick=()=>ref.update({state:"جاهز"}).catch(fail);
  f.onsubmit=async e=>{e.preventDefault();go.disabled=true;
-  try{const u={state:"جاهز",price:Number(price.value),missing:Object.fromEntries(miss.filter(m=>m[1].value.trim()).map(m=>[m[0],m[1].value.trim()]))};
-   if(file.files[0])u.img=await shrink(file.files[0]);await ref.update(u);say("تم الإرسال")}catch(z){fail()}finally{go.disabled=false}};
+  try{const u={state:"مسعّر",price:Number(price.value),missing:Object.fromEntries(miss.filter(m=>m[1].value.trim()).map(m=>[m[0],m[1].value.trim()]))};
+   if(file.files[0])try{u.img=await shrink(file.files[0])}catch(z){say("صيغة الصورة غير مدعومة (HEIC). أوقف «الصور عالية الكفاءة» في إعدادات الكاميرا وصوّر الفاتورة من جديد، أو التقط لقطة شاشة للصورة واخترها");return}await ref.update(u);say("تم الإرسال")}catch(z){fail()}finally{go.disabled=false}};
  const no=el("button","رفض الطلب"),why=el("select");["صنف غير متوفر","المحل مشغول","المحل مغلق"].forEach(t=>why.add(new Option(t)));no.className="wide";
  no.onclick=()=>ref.update({state:"مرفوض: "+why.value}).catch(fail);const rej=el("div");rej.append(why,no);
- c.append(h,take,rej,f);cards[x.id]={c,h,take,rej,f,price};$("#list").prepend(c);
+ c.append(h,take,rej,f,done);cards[x.id]={c,h,take,rej,f,done,price};$("#list").prepend(c);
 }
 $("#login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();firebase.auth().signInWithEmailAndPassword($("#em").value.trim().toLowerCase().replace(/^([^@]+)$/,"$1@dhalhin.com"),$("#pw").value).catch(()=>say("اسم المستخدم أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 // الهايبر الحالي يبقى على shop/status لأن تطبيق العميل يقرأ منه
@@ -93,7 +94,7 @@ firebase.auth().onAuthStateChanged(async u=>{
  const orders=db.collection("storeOrders");
  (main?orders.orderBy("at","desc").limit(300):orders.where("shopId","==",uid)).onSnapshot(q=>{
   list=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>main?!x.shopId||x.shopId===uid:true).sort((a,b)=>b.at>a.at?1:-1);
-  list.slice().reverse().forEach(x=>{if(!cards[x.id])card(x);const k=cards[x.id];k.h.textContent=num(x.id)+" — "+new Date(x.at).toLocaleString("ar")+" — "+x.state;k.take.hidden=x.state!=="جديد";k.f.hidden=x.state!=="استلمت";k.rej.hidden=x.state!=="جديد"});show();
+  list.slice().reverse().forEach(x=>{if(!cards[x.id])card(x);const k=cards[x.id];k.h.textContent=num(x.id)+" — "+new Date(x.at).toLocaleString("ar")+" — "+x.state;k.take.hidden=x.state!=="جديد";k.f.hidden=x.state!=="استلمت";k.rej.hidden=x.state!=="جديد";k.done.hidden=x.state!=="مدفوع"});show();
   const t=new Date().toDateString(),day=list.filter(x=>x.state==="جاهز"&&new Date(x.at).toDateString()===t);
   $("#sum").textContent="كشف اليوم: "+day.length+" طلب، "+day.reduce((a,x)=>a+(x.price||0),0)+" ر.ي";beep();
  },fail);
