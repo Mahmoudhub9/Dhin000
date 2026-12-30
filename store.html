@@ -56,12 +56,20 @@ const shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const
 const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 let tab=0;
 const group=s=>s==="جديد"?0:["استلمت","مسعّر","مدفوع"].includes(s)?1:2,num=id=>"#"+id.slice(-4).toUpperCase();
+function detail(x){
+ const d=el("div");(x.items||[]).forEach(t=>d.append(el("p",t+((x.missing||{})[t]?" — "+x.missing[t]:""))));
+ d.append(el("b","السعر: "+(x.price||0)+" ر.ي"));
+ if(x.img){const i=el("img");i.src=x.img;i.style.maxWidth="100%";d.append(i)}
+ return d;
+}
+function fold(title){const d=el("details");d.append(el("summary",title));return d}
 function show(){
  list.forEach(x=>{if(cards[x.id])cards[x.id].c.style.display=group(x.state)===tab?"block":"none"});
  $("#report").hidden=tab!==3;if(tab!==3)return;$("#report").textContent="";
  const start=new Date();start.setHours(0,0,0,0);
  [["اليوم",0],["آخر 7 أيام",6],["آخر 30 يوماً",29]].forEach(([n,d])=>{const r=list.filter(x=>x.state==="جاهز"&&x.at>=start-d*864e5);$("#report").append(el("h3",n+": "+r.length+" طلب، "+r.reduce((a,x)=>a+(x.price||0),0)+" ر.ي"))});
- list.filter(x=>x.state==="جاهز").forEach(x=>$("#report").append(el("p",num(x.id)+" — "+new Date(x.at).toLocaleDateString("ar")+" — "+(x.price||0)+" ر.ي")));
+ const days={};list.filter(x=>x.state==="جاهز").sort((a,b)=>b.at-a.at).forEach(x=>(days[new Date(x.at).toLocaleDateString("ar")]||=[]).push(x));
+ Object.entries(days).forEach(([day,r])=>{const d=fold(day+" — "+r.length+" طلب — "+r.reduce((a,x)=>a+(x.price||0),0)+" ر.ي");r.forEach(x=>{const o=fold(num(x.id)+" — "+new Date(x.at).toLocaleTimeString("ar")+" — "+(x.price||0)+" ر.ي");o.append(detail(x));d.append(o)});$("#report").append(d)});
 }
 $("#tabs").onclick=e=>{if(e.target.dataset.t){tab=+e.target.dataset.t;show()}};
 function card(x){
@@ -76,7 +84,7 @@ function card(x){
    if(file.files[0])try{u.img=await shrink(file.files[0])}catch(z){say("صيغة الصورة غير مدعومة (HEIC). أوقف «الصور عالية الكفاءة» في إعدادات الكاميرا وصوّر الفاتورة من جديد، أو التقط لقطة شاشة للصورة واخترها");return}await ref.update(u);say("تم الإرسال")}catch(z){fail()}finally{go.disabled=false}};
  const no=el("button","رفض الطلب"),why=el("select");["صنف غير متوفر","المحل مشغول","المحل مغلق"].forEach(t=>why.add(new Option(t)));no.className="wide";
  no.onclick=()=>ref.update({state:"مرفوض: "+why.value}).catch(fail);const rej=el("div");rej.append(why,no);
- c.append(h,take,rej,f,done);cards[x.id]={c,h,take,rej,f,done,price};$("#list").prepend(c);
+ const info=el("div");c.append(h,info,take,rej,f,done);cards[x.id]={c,h,info,take,rej,f,done,price};$("#list").prepend(c);
 }
 $("#login").onsubmit=e=>{e.preventDefault();audio=new (window.AudioContext||window.webkitAudioContext)();firebase.auth().signInWithEmailAndPassword($("#em").value.trim().toLowerCase().replace(/^([^@]+)$/,"$1@dhalhin.com"),$("#pw").value).catch(()=>say("اسم المستخدم أو كلمة المرور غير صحيحة، أو لا يوجد إنترنت"))};
 // الهايبر الحالي يبقى على shop/status لأن تطبيق العميل يقرأ منه
@@ -94,7 +102,7 @@ firebase.auth().onAuthStateChanged(async u=>{
  const orders=db.collection("storeOrders");
  (main?orders.orderBy("at","desc").limit(300):orders.where("shopId","==",uid)).onSnapshot(q=>{
   list=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>main?!x.shopId||x.shopId===uid:true).sort((a,b)=>b.at>a.at?1:-1);
-  list.slice().reverse().forEach(x=>{if(!cards[x.id])card(x);const k=cards[x.id];k.h.textContent=num(x.id)+" — "+new Date(x.at).toLocaleString("ar")+" — "+x.state;k.take.hidden=x.state!=="جديد";k.f.hidden=x.state!=="استلمت";k.rej.hidden=x.state!=="جديد";k.done.hidden=x.state!=="مدفوع"});show();
+  list.slice().reverse().forEach(x=>{if(!cards[x.id])card(x);const k=cards[x.id];k.info.textContent="";if(x.state==="جاهز"){const o=fold("عرض التفاصيل");o.append(detail(x));k.info.append(o)}k.h.textContent=num(x.id)+" — "+new Date(x.at).toLocaleString("ar")+" — "+x.state;k.take.hidden=x.state!=="جديد";k.f.hidden=x.state!=="استلمت";k.rej.hidden=x.state!=="جديد";k.done.hidden=x.state!=="مدفوع"});show();
   const t=new Date().toDateString(),day=list.filter(x=>x.state==="جاهز"&&new Date(x.at).toDateString()===t);
   $("#sum").textContent="كشف اليوم: "+day.length+" طلب، "+day.reduce((a,x)=>a+(x.price||0),0)+" ر.ي";beep();
  },fail);

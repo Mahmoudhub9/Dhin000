@@ -7,6 +7,7 @@
 <details id="prices" hidden><summary><b>🥬 الخضار والفواكه المتوفرة</b></summary><p>أزل العلامة عن الصنف غير المتوفر.</p><div id="plist"></div><button id="psave" disabled>حفظ</button></details>
 <details id="shops" hidden><summary><b>🏪 المحلات</b></summary><p>أنشئ حساب المحل في Firebase ثم الصق الـ UID هنا.</p>
 <form id="addshop"><input id="sname" placeholder="اسم المحل" required><select id="stype"><option>مطعم</option><option>هايبر</option><option>خضار وفواكه</option><option>صيدلية</option></select><input id="suid" placeholder="UID حساب المحل" required><button>حفظ المحل</button></form><div id="slist"></div></details>
+<details id="sales" hidden><summary><b>📊 المبيعات</b></summary><select id="sshop"></select><div id="sdays">جاري التحميل…</div></details>
 <div id="list"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -78,4 +79,20 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
    box.append(" ",sel,go);
    box.append(panel(d.id,x.text||""));
    $("list").append(box)})},()=>{$("list").textContent="لا تملك صلاحية عرض الطلبات. راجع قواعد الأمان."})});
-</script></body></html>
+</script><script>
+(()=>{const box=document.getElementById("sales"),sel=document.getElementById("sshop"),out=document.getElementById("sdays"),db=firebase.firestore();
+let rows=[],names={};
+const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e},fold=x=>{const d=el("details");d.append(el("summary",x));return d},sum=(r,k)=>r.reduce((a,x)=>a+(Number(x[k])||0),0);
+const name=x=>names[x.shopId]||"الهايبر";
+function draw(){out.textContent="";const days={};rows.filter(x=>!sel.value||name(x)===sel.value).forEach(x=>(days[new Date(x.at).toLocaleDateString("ar")]||=[]).push(x));
+ if(!rows.length)out.textContent="لا توجد مبيعات بعد";
+ Object.entries(days).forEach(([day,r])=>{const d=fold(day+" — "+r.length+" طلب — البضاعة "+sum(r,"price")+" — التوصيل "+sum(r,"fee")+" ر.ي");
+  r.forEach(x=>{const o=fold("#"+x.id.slice(-4).toUpperCase()+" — "+name(x)+" — "+(x.price||0)+" ر.ي");(x.items||[]).forEach(t=>o.append(el("p",t+((x.missing||{})[t]?" — "+x.missing[t]:""))));o.append(el("p","التوصيل: "+(x.fee||0)+" ر.ي"));if(x.img){const i=el("img");i.src=x.img;i.style.maxWidth="100%";o.append(i)}d.append(o)});out.append(d)})}
+async function load(){try{const s=await db.collection("shops").get();s.forEach(d=>names[d.id]=d.data().name);
+ const q=await db.collection("storeOrders").where("state","==","جاهز").get();
+ rows=await Promise.all(q.docs.map(async d=>{const f=await db.collection("quotes").doc(d.id).get();return {id:d.id,...d.data(),fee:f.exists?f.data().fee:0}}));
+ rows.sort((a,b)=>b.at-a.at);const v=sel.value;sel.textContent="";sel.add(new Option("كل المحلات",""));[...new Set(rows.map(name))].forEach(n=>sel.add(new Option(n,n)));sel.value=v;draw()}catch(e){out.textContent="تعذر تحميل المبيعات، تأكد من الإنترنت"}}
+box.ontoggle=()=>{if(box.open)load()};sel.onchange=draw;
+firebase.auth().onAuthStateChanged(u=>{box.hidden=!u;box.open=false})})();
+</script>
+</body></html>
