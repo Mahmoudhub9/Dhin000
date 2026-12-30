@@ -17,3 +17,4 @@ jobs:
       - run: cp client/app/build/outputs/apk/debug/app-debug.apk dhalhin.apk && gh release create client-${{ github.run_number }} dhalhin.apk --title "Client APK" --latest=false
         env:
           GH_TOKEN: ${{ github.token }}
+# retry
