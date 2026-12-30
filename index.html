@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#f3f7f4;--card:#fff;--ink:#14241d;--mute:#586a61;--brand:#0f6b4a;--on:#fff;--hot:#ffc93c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1a15;--card:#18271f;--ink:#e8f1ec;--mute:#9db1a6;--brand:#4cc293;--on:#06210f}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0f1a15;--card:#18271f;--ink:#e8f1ec;--mute:#9db1a6;--brand:#4cc293;--on:#06210f}
+:root{color-scheme:light;--bg:#f3f7f4;--card:#fff;--ink:#14241d;--mute:#586a61;--brand:#12720f;--on:#fff;--hot:#ff7a00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1a15;--card:#18271f;--ink:#e8f1ec;--mute:#9db1a6;--brand:#55c24a;--on:#06210f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1a15;--card:#18271f;--ink:#e8f1ec;--mute:#9db1a6;--brand:#55c24a;--on:#06210f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Tajawal,Tahoma,sans-serif}
 main{max-width:520px;margin:auto;padding:16px 16px 100px}
@@ -33,11 +33,20 @@ input,textarea,select{width:100%;background:var(--card);color:var(--ink);border-
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .chips button{background:var(--card);color:var(--ink);border-color:var(--brand)}
 .wa{display:block;text-align:center;background:var(--brand);color:var(--on);font-weight:700;border-radius:12px;padding:14px;margin:14px 0;text-decoration:none}
+h1{color:var(--hot)}
+.tabs .on{background:var(--hot)!important;color:#fff!important}
+main{padding-bottom:170px}
+#bar{bottom:calc(62px + env(safe-area-inset-bottom,0px));padding-bottom:8px}
+#nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:2px solid var(--hot);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+#nav button{flex:1;background:none;color:var(--mute);border:0;border-radius:0;padding:8px 0;font-size:.85rem}
+#nav button.on{color:var(--hot);font-weight:900}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="bar"></div>
+<nav id="nav"></nav>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
@@ -105,7 +114,7 @@ firebase.firestore().collection("quotes").doc("pics").onSnapshot(d=>{const n=(d.
 let shopOpen=true;
 function paintShop(){const p=$("#shop");if(!p)return;p.textContent=shopOpen?"":"السوبر ماركت مغلق أو مشغول حالياً، حاول لاحقاً.";const b=$("#m button.wide:not([data-geo])");if(b)b.disabled=!shopOpen}
 firebase.firestore().collection("shop").doc("status").onSnapshot(d=>{shopOpen=!d.exists||d.data().open;paintShop()},()=>{});
-function draw(){
+function draw0(){
  let h="",b="";
  if(view==="menu"){
   h=`<h1>ذلحين</h1><p>كل طلباتك في التربة توصل لباب البيت</p><div class="tabs">${["الكل",...new Set(menu.map(m=>m[0])),"وصل لي"].map(c=>`<button data-cat="${c}" class="${c===cat?"on":""}">${c}</button>`).join("")}</div>`+(cat==="وصل لي"?`<h2>وش نوصل لك؟</h2><form id="f"><input required placeholder="الغرض المطلوب" aria-label="الغرض"><input required placeholder="من أين نستلمه؟" aria-label="مكان الاستلام"><input required placeholder="إلى أين؟ اذكر أقرب معلم" aria-label="مكان التسليم"><input required type="tel" placeholder="رقم الجوال" aria-label="رقم الجوال">${geoHtml()}<p>رسوم التوصيل تُحدد حسب المسافة. </p><button class="wide">أرسل الطلب</button></form>`:(cat==="خضار وفواكه"&&!menu.some(m=>m[0]===cat&&m[4])?"<p>لا توجد أصناف متوفرة الآن، ارجع لاحقاً.</p>":"")+(cat==="خضار وفواكه"?'<p><small>بعض الصور من <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">ويكيميديا كومنز</a></small></p>':"")+menu.map((m,i)=>m[4]&&(cat==="الكل"||m[0]===cat)?row(m,i):"").join("")+(cat==="سوبر ماركت"?market():""));
@@ -140,6 +149,7 @@ document.addEventListener("input",e=>{const l=e.target.closest("#m")&&e.target.g
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="item"){e.preventDefault();push()}});
 document.addEventListener("submit",e=>{
  e.preventDefault();
+ if(e.target.id==="acc"){const f=e.target,p=digits(f.p.value);if(!/^7[0-9]{8}$/.test(p)){alert("رقم الجوال يجب أن يكون 9 أرقام ويبدأ بـ 7");return}keep("me",{n:f.n.value.trim(),p,a:f.a.value.trim()});alert("حُفظت بياناتك");return}
  const isM=e.target.id==="m";
  if(isM){if($("#item").value.trim())push();if(!list.length){alert("أضف صنفاً واحداً على الأقل");$("#item").focus();return}}
  const tel=e.target.querySelector("input[type=tel]");
@@ -156,8 +166,34 @@ document.addEventListener("submit",e=>{
  if(text.length>=2000){alert("الطلب طويل جداً، اختصره من فضلك");return}
  btn.disabled=true;btn.textContent="جاري الإرسال…";
  firebase.firestore().collection("orders").add({text,status:"جديد",createdAt:firebase.firestore.FieldValue.serverTimestamp()})
- .then(ref=>{if(unsub)unsub();unsub=null;loc=null;if(qoff)qoff();qoff=null;quote=null;oid=ref.id;try{localStorage.setItem("oid",oid)}catch(e){}if(!(info.length&&items[0]==="طلب وصل لي"))cart={};if(isM)list=[];view="track";draw()})
+ .then(ref=>{remember(ref.id,items,info);if(unsub)unsub();unsub=null;loc=null;if(qoff)qoff();qoff=null;quote=null;oid=ref.id;try{localStorage.setItem("oid",oid)}catch(e){}if(!(info.length&&items[0]==="طلب وصل لي"))cart={};if(isM)list=[];view="track";draw()})
  .catch(()=>{btn.disabled=false;btn.textContent="أعد المحاولة";alert("لم يُرسل الطلب. تأكد من الإنترنت")});
+});
+let sq="";
+const digits=v=>v.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[\s-]/g,"");
+const esc2=v=>String(v||"").replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const history2=()=>load("history").list||[];
+const FIELD={n:["الاسم"],p:["رقم الجوال"],a:["العنوان","مكان التسليم"]};
+function remember(id,items,info){
+ const me=load("me");info.forEach(t=>{const i=t.indexOf(": "),k=t.slice(0,i),v=t.slice(i+2);for(const f in FIELD)if(FIELD[f].includes(k)&&v)me[f]=v});keep("me",me);
+ keep("history",{list:[{id,at:Date.now(),items,cart:{...cart}},...history2()].slice(0,30)});
+}
+const found=()=>sq.trim()?menu.map((m,i)=>m[4]&&(m[2]+" "+m[0]).includes(sq.trim())?row(m,i):"").join("")||`<p>لا يوجد «${esc2(sq)}»، اطلبه من قسم سوبر ماركت أو «وصل لي».</p>`:"<p>اكتب اسم الصنف، مثل: حليب</p>";
+function draw(){
+ const me=load("me");let h=null;
+ if(view==="search")h=`<h2>البحث</h2><input id="sq" placeholder="ابحث عن صنف" value="${esc2(sq)}"><div id="res">${found()}</div>`;
+ if(view==="orders")h="<h2>طلباتي</h2>"+(history2().map((o,i)=>`<div class="card"><b>#${o.id.slice(-4).toUpperCase()}</b> — ${new Date(o.at).toLocaleDateString("ar")}<p>${o.items.map(esc2).join("<br>")}</p><button data-open="${i}">الحالة والفاتورة</button> <button data-again="${i}">اطلب مرة أخرى</button></div>`).join("")||"<p>لا توجد طلبات بعد.</p>");
+ if(view==="account")h=`<h2>حسابي</h2><form id="acc"><input name="n" required placeholder="الاسم" value="${esc2(me.n)}"><input name="p" type="tel" required placeholder="رقم الجوال" value="${esc2(me.p)}"><input name="a" placeholder="الحي أو القرية وأقرب معلم" value="${esc2(me.a)}"><button class="wide">حفظ</button></form><p><a href="https://wa.me/967774579880">💬 تواصل معنا بالواتساب</a></p>`;
+ if(h===null){draw0();document.querySelectorAll("#app input[aria-label]").forEach(x=>{for(const f in FIELD)if(!x.value&&me[f]&&FIELD[f].includes(x.getAttribute("aria-label")))x.value=me[f]})}
+ else{$("#app").innerHTML=h;$("#bar").innerHTML=""}
+ const at=["search","orders","account"].includes(view)?view:view==="track"?"orders":"menu";
+ $("#nav").innerHTML=[["menu","🏠","الرئيسية"],["search","🔍","البحث"],["orders","🧾","طلباتي"],["account","👤","حسابي"]].map(([v,i,t])=>`<button data-nav="${v}" class="${v===at?"on":""}">${i}<br>${t}</button>`).join("");
+}
+document.addEventListener("input",e=>{if(e.target.id==="sq"){sq=e.target.value;$("#res").innerHTML=found()}});
+document.addEventListener("click",e=>{const d=e.target.closest("button")?.dataset;if(!d)return;
+ if(d.nav){view=d.nav;draw();scrollTo(0,0)}
+ if(d.open){oid=history2()[d.open].id;if(unsub)unsub();unsub=null;loc=null;if(qoff)qoff();qoff=null;quote=null;view="track";draw();scrollTo(0,0)}
+ if(d.again){const o=history2()[d.again];if(!Object.keys(o.cart||{}).length){alert("هذا الطلب كُتب يدوياً، أعد كتابته من قسم سوبر ماركت");return}cart={...o.cart};view="cart";draw();scrollTo(0,0)}
 });
 draw();
 </script>
