@@ -65,7 +65,7 @@ function locate(){
 }
 const km=()=>{const r=Math.PI/180,[a,b]=SHOP,x=(geo[1]-b)*r*Math.cos((geo[0]+a)/2*r),y=(geo[0]-a)*r;return Math.hypot(x,y)*6371*ROAD};
 const fee=()=>Math.max(BASE,Math.round((BASE+PER_KM*km())/100)*100);
-const feeText=()=>!geo?"سعر التوصيل يُحسب حسب المسافة: اضغط حدد موقعي وأنت في مكان التسليم.":km()>30?"موقعك بعيد عن منطقة التوصيل، سنتواصل معك.":`المسافة التقريبية ${km().toFixed(1)} كم، التوصيل حوالي ${fee()} ر.ي`;
+const feeText=()=>!geo?"سعر التوصيل يُحسب حسب المسافة: اضغط حدد موقعي وأنت في مكان التسليم.":km()>30?"⚠️ خدمتنا حالياً في التربة حتى 30 كم، وموقعك على بعد "+km().toFixed(1)+" كم تقريباً. إن كان الموقع خاطئاً فأعد تحديده.":`المسافة التقريبية ${km().toFixed(1)} كم، التوصيل حوالي ${fee()} ر.ي`;
 const ok=()=>geo&&km()<=30;
 const geoHtml=()=>`<button type="button" class="wide" data-geo="1">📍 حدد موقعي</button><p id="fee">${feeText()}</p><div id="conf">${confHtml()}</div>`;
 const totalText=()=>ok()?sum()+fee()+" ر.ي":sum()+" ر.ي + التوصيل";
@@ -147,6 +147,7 @@ document.addEventListener("submit",e=>{
  if([...e.target.querySelectorAll("input[required]")].some(x=>!x.value.trim())){alert("أكمل كل البيانات");return}
  if(!geo){alert("لا يمكن إرسال الطلب بدون الموقع. اضغط «حدد موقعي» وانتظر حتى يتحدد");e.target.querySelector("[data-geo]")?.scrollIntoView({block:"center"});return}
  if(!sure){alert("تأكد من موقعك على الخريطة ثم اضغط «نعم، هذا موقعي»");$("#conf")?.scrollIntoView({block:"center"});return}
+ if(km()>30){alert("لا يمكن إرسال الطلب: خدمتنا حالياً في التربة حتى 30 كم");return}
  const info=[...e.target.querySelectorAll("textarea,input,select")].map(x=>(x.getAttribute("aria-label")||x.placeholder)+": "+x.value);
  const items=cat==="وصل لي"&&view==="menu"?["طلب وصل لي"]:isM?["طلب سوبر ماركت (السعر يحتاج تأكيد)",...list.map(x=>x.n+" × "+x.q),...menu.map((m,i)=>cart[i]?line(m,i):"").filter(Boolean)]:[...menu.map((m,i)=>cart[i]?line(m,i):"").filter(Boolean),"الإجمالي: "+totalText()];
  const where=["الموقع: https://maps.google.com/?q="+geo.join(","),...(items[0]==="طلب وصل لي"?[]:[feeText()])];
