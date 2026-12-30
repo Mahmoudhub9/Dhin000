@@ -48,12 +48,26 @@ const PRODUCE=[...VEG,...FRUIT].map(s=>{const [n,e,u="1 كيلو"]=s.split(":");
 PRODUCE.forEach(([n,e,u])=>menu.push(["خضار وفواكه",e,n,u==="حبة"?"اختر الحجم":"اختر المبلغ",1,u==="حبة"]));
 const ACC="3000795282",ACC_NAME="محمود انور احمد حمود";
 const SHOP=[13.214634,44.118261],BASE=500,PER_KM=350,ROAD=1.45;
-let geo=null;
+let geo=null,sure=false,acc=0,gw=null,gt=null;
+const confHtml=()=>{if(!geo)return "";const p=geo.join(",");return `<p>دقة الموقع: نحو ${acc} متر${acc>200?" ⚠️ غير دقيق، اخرج لمكان مكشوف وأعد التحديد":""}</p><iframe title="موقعك" src="https://maps.google.com/maps?q=${p}&t=k&z=17&output=embed" style="width:100%;height:260px;border:0;border-radius:16px"></iframe>`+(sure?"<p><b>✅ أكدت موقعك</b></p>":`<p>هل العلامة على مكان التسليم؟ إن لم تكن، اضغط «حدد موقعي» مرة أخرى.</p><button type="button" class="wide" data-sure="1">✅ نعم، هذا موقعي</button>`)};
+const paintGeo=()=>{const f=$("#fee"),c=$("#conf"),t=$("#tot");if(f)f.textContent=feeText();if(c)c.innerHTML=confHtml();if(t)t.textContent=totalText()};
+function locate(){
+ const say=m=>{const f=$("#fee");if(f)f.textContent=m};
+ if(!navigator.geolocation){say("متصفحك لا يدعم تحديد الموقع");return}
+ if(gw!==null)navigator.geolocation.clearWatch(gw);clearTimeout(gt);
+ geo=null;sure=false;const c=$("#conf");if(c)c.innerHTML="";
+ say("جاري أخذ أدق موقع، انتظر حتى 20 ثانية…");
+ let best=null;
+ const stop=()=>{if(gw!==null)navigator.geolocation.clearWatch(gw);gw=null;clearTimeout(gt)};
+ const done=()=>{stop();if(!best){say("تعذر تحديد موقعك. شغّل الموقع (GPS) في الجوال، واسمح للمتصفح باستخدامه، ثم اضغط «حدد موقعي» مرة أخرى");return}geo=[best.latitude,best.longitude];acc=Math.round(best.accuracy);paintGeo()};
+ gt=setTimeout(done,20000);
+ gw=navigator.geolocation.watchPosition(p=>{if(!best||p.coords.accuracy<best.accuracy)best=p.coords;if(best.accuracy<=20)done();else say("جاري تحسين الدقة… "+Math.round(best.accuracy)+" متر")},e=>{if(e.code===1)done()},{enableHighAccuracy:true,maximumAge:0});
+}
 const km=()=>{const r=Math.PI/180,[a,b]=SHOP,x=(geo[1]-b)*r*Math.cos((geo[0]+a)/2*r),y=(geo[0]-a)*r;return Math.hypot(x,y)*6371*ROAD};
 const fee=()=>Math.max(BASE,Math.round((BASE+PER_KM*km())/100)*100);
 const feeText=()=>!geo?"سعر التوصيل يُحسب حسب المسافة: اضغط حدد موقعي وأنت في مكان التسليم.":km()>30?"موقعك بعيد عن منطقة التوصيل، سنتواصل معك.":`المسافة التقريبية ${km().toFixed(1)} كم، التوصيل حوالي ${fee()} ر.ي`;
 const ok=()=>geo&&km()<=30;
-const geoHtml=()=>`<button type="button" class="wide" data-geo="1">📍 حدد موقعي</button><p id="fee">${feeText()}</p>`;
+const geoHtml=()=>`<button type="button" class="wide" data-geo="1">📍 حدد موقعي</button><p id="fee">${feeText()}</p><div id="conf">${confHtml()}</div>`;
 const totalText=()=>ok()?sum()+fee()+" ر.ي":sum()+" ر.ي + التوصيل";
 let list=[],q=1,vals={},cart={},cat="الكل",view="menu";
 const $=s=>document.querySelector(s);
@@ -110,8 +124,8 @@ document.addEventListener("click",e=>{
  if(d.q){q=Math.max(1,q+ +d.q);$("#q").textContent=q;return}
  if(d.push){push();return}
  if(d.del){list.splice(+d.del,1);$("#list").innerHTML=listHtml();return}
- if(d.geo){const f=$("#fee");if(!navigator.geolocation){f.textContent="متصفحك لا يدعم تحديد الموقع";return}f.textContent="جاري تحديد موقعك…";
-  navigator.geolocation.getCurrentPosition(p=>{geo=[p.coords.latitude,p.coords.longitude];const e=$("#fee"),t=$("#tot");if(e)e.textContent=feeText();if(t)t.textContent=totalText()},()=>{const e=$("#fee");if(e)e.textContent="تعذر تحديد موقعك. شغّل الموقع (GPS) في الجوال، واسمح للمتصفح باستخدامه، ثم اضغط «حدد موقعي» مرة أخرى"},{enableHighAccuracy:true,timeout:15000});return}
+ if(d.geo){locate();return}
+ if(d.sure){sure=true;paintGeo();return}
  if(d.copy){const b=e.target.closest("button");(navigator.clipboard?navigator.clipboard.writeText(ACC):Promise.reject()).then(()=>b.textContent="تم النسخ",()=>b.textContent="انسخه يدوياً");return}
  if(d.pay){const el=$("#ref"),n=el.value.trim();if(n.length<4){alert("اكتب رقم الحوالة");el.focus();return}firebase.firestore().collection("quotes").doc(oid).update({reply:"موافق، رقم الحوالة: "+n}).catch(()=>alert("لم يُرسل رقم الحوالة. تأكد من الإنترنت"));return}
  if(d.reply){firebase.firestore().collection("quotes").doc(oid).update({reply:d.reply}).catch(()=>alert("لم يُرسل ردك. تأكد من الإنترنت"));return}
@@ -132,6 +146,7 @@ document.addEventListener("submit",e=>{
  if(tel){tel.value=tel.value.replace(/[٠-٩]/g,c=>"٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/[\s-]/g,"");if(!/^7[0-9]{8}$/.test(tel.value)){alert("رقم الجوال يجب أن يكون 9 أرقام ويبدأ بـ 7");tel.focus();return}}
  if([...e.target.querySelectorAll("input[required]")].some(x=>!x.value.trim())){alert("أكمل كل البيانات");return}
  if(!geo){alert("لا يمكن إرسال الطلب بدون الموقع. اضغط «حدد موقعي» وانتظر حتى يتحدد");e.target.querySelector("[data-geo]")?.scrollIntoView({block:"center"});return}
+ if(!sure){alert("تأكد من موقعك على الخريطة ثم اضغط «نعم، هذا موقعي»");$("#conf")?.scrollIntoView({block:"center"});return}
  const info=[...e.target.querySelectorAll("textarea,input,select")].map(x=>(x.getAttribute("aria-label")||x.placeholder)+": "+x.value);
  const items=cat==="وصل لي"&&view==="menu"?["طلب وصل لي"]:isM?["طلب سوبر ماركت (السعر يحتاج تأكيد)",...list.map(x=>x.n+" × "+x.q),...menu.map((m,i)=>cart[i]?line(m,i):"").filter(Boolean)]:[...menu.map((m,i)=>cart[i]?line(m,i):"").filter(Boolean),"الإجمالي: "+totalText()];
  const where=["الموقع: https://maps.google.com/?q="+geo.join(","),...(items[0]==="طلب وصل لي"?[]:[feeText()])];
