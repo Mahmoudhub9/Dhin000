@@ -88,10 +88,10 @@ function draw(){out.textContent="";const days={};rows.filter(x=>!sel.value||name
  if(!rows.length)out.textContent="لا توجد مبيعات بعد";
  Object.entries(days).forEach(([day,r])=>{const d=fold(day+" — "+r.length+" طلب — البضاعة "+sum(r,"price")+" — التوصيل "+sum(r,"fee")+" ر.ي");
   r.forEach(x=>{const o=fold("#"+x.id.slice(-4).toUpperCase()+" — "+name(x)+" — "+(x.price||0)+" ر.ي");(x.items||[]).forEach(t=>o.append(el("p",t+((x.missing||{})[t]?" — "+x.missing[t]:""))));o.append(el("p","التوصيل: "+(x.fee||0)+" ر.ي"));if(x.img){const i=el("img");i.src=x.img;i.style.maxWidth="100%";o.append(i)}d.append(o)});out.append(d)})}
-async function load(){try{const s=await db.collection("shops").get();s.forEach(d=>names[d.id]=d.data().name);
+async function load(){try{await db.collection("shops").get().then(s=>s.forEach(d=>names[d.id]=d.data().name)).catch(()=>{});
  const q=await db.collection("storeOrders").where("state","==","جاهز").get();
- rows=await Promise.all(q.docs.map(async d=>{const f=await db.collection("quotes").doc(d.id).get();return {id:d.id,...d.data(),fee:f.exists?f.data().fee:0}}));
- rows.sort((a,b)=>b.at-a.at);const v=sel.value;sel.textContent="";sel.add(new Option("كل المحلات",""));[...new Set(rows.map(name))].forEach(n=>sel.add(new Option(n,n)));sel.value=v;draw()}catch(e){out.textContent="تعذر تحميل المبيعات، تأكد من الإنترنت"}}
+ rows=await Promise.all(q.docs.map(async d=>{const f=await db.collection("quotes").doc(d.id).get().catch(()=>null);return {id:d.id,...d.data(),fee:f&&f.exists?f.data().fee:0}}));
+ rows.sort((a,b)=>b.at-a.at);const v=sel.value;sel.textContent="";sel.add(new Option("كل المحلات",""));[...new Set(rows.map(name))].forEach(n=>sel.add(new Option(n,n)));sel.value=v;draw()}catch(e){out.textContent="تعذر تحميل المبيعات ("+(e.code||e.message)+")"}}
 box.ontoggle=()=>{if(box.open)load()};sel.onchange=draw;
 firebase.auth().onAuthStateChanged(u=>{box.hidden=!u;box.open=false})})();
 </script>
