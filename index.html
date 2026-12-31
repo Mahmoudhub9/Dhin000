@@ -58,9 +58,11 @@ PRODUCE.forEach(([n,e,u])=>menu.push(["خضار وفواكه",e,n,u==="حبة"?"
 const ACC="3000795282",ACC_NAME="محمود انور احمد حمود";
 const SHOP=[13.214634,44.118261],BASE=500,PER_KM=350,ROAD=1.45;
 let geo=null,sure=false,acc=0,gw=null,gt=null;
-const confHtml=()=>{if(!geo)return "";const p=geo.join(",");return `<p>دقة الموقع: نحو ${acc} متر${acc>200?" ⚠️ غير دقيق، اخرج لمكان مكشوف وأعد التحديد":""}</p><iframe title="موقعك" src="https://maps.google.com/maps?q=${p}&t=k&z=17&output=embed" style="width:100%;height:260px;border:0;border-radius:16px"></iframe>`+(sure?"<p><b>✅ أكدت موقعك</b></p>":`<p>هل العلامة على مكان التسليم؟ إن لم تكن، اضغط «حدد موقعي» مرة أخرى.</p><button type="button" class="wide" data-sure="1">✅ نعم، هذا موقعي</button>`)};
+let fromSaved=false,regd={};
+const confHtml=()=>{if(!geo)return "";if(fromSaved)return `<p>التوصيل إلى موقعك المحفوظ: <b>${esc2(load("me").a)}</b></p>`+(sure?"<p><b>✅ التوصيل هنا</b></p>":`<button type="button" class="wide" data-sure="1">✅ نعم، التوصيل هنا</button>`)+`<button type="button" class="wide" data-geo="1">📍 موقع آخر (حيث أنا الآن)</button>`;const p=geo.join(",");return `<p>دقة الموقع: نحو ${acc} متر${acc>200?" ⚠️ غير دقيق، اخرج لمكان مكشوف وأعد التحديد":""}</p><iframe title="موقعك" src="https://maps.google.com/maps?q=${p}&t=k&z=17&output=embed" style="width:100%;height:260px;border:0;border-radius:16px"></iframe>`+(sure?"<p><b>✅ أكدت موقعك</b></p>":`<p>هل العلامة على مكان التسليم؟ إن لم تكن، اضغط «حدد موقعي» مرة أخرى.</p><button type="button" class="wide" data-sure="1">✅ نعم، هذا موقعي</button>`)};
 const paintGeo=()=>{const f=$("#fee"),c=$("#conf"),t=$("#tot");if(f)f.textContent=feeText();if(c)c.innerHTML=confHtml();if(t)t.textContent=totalText()};
 function locate(){
+ fromSaved=false;
  const say=m=>{const f=$("#fee");if(f)f.textContent=m};
  if(!navigator.geolocation){say("متصفحك لا يدعم تحديد الموقع");return}
  if(gw!==null)navigator.geolocation.clearWatch(gw);clearTimeout(gt);
@@ -149,7 +151,8 @@ document.addEventListener("input",e=>{const l=e.target.closest("#m")&&e.target.g
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="item"){e.preventDefault();push()}});
 document.addEventListener("submit",e=>{
  e.preventDefault();
- if(e.target.id==="acc"){const f=e.target,p=digits(f.p.value);if(!/^7[0-9]{8}$/.test(p)){alert("رقم الجوال يجب أن يكون 9 أرقام ويبدأ بـ 7");return}keep("me",{n:f.n.value.trim(),p,a:f.a.value.trim()});alert("حُفظت بياناتك");return}
+ if(e.target.id==="reg"){const f=e.target,p=digits(f.p.value);if(!f.n.value.trim()||!f.a.value.trim()){alert("أكمل الاسم والعنوان");return}if(!/^7[0-9]{8}$/.test(p)){alert("رقم الجوال يجب أن يكون 9 أرقام ويبدأ بـ 7");return}if(!geo||!sure){alert("حدد موقعك ثم اضغط «نعم، هذا موقعي»");return}keep("me",{n:f.n.value.trim(),p,a:f.a.value.trim(),geo:[...geo],reg:true});geo=null;sure=false;view="menu";draw();scrollTo(0,0);return}
+ if(e.target.id==="acc"){const f=e.target,p=digits(f.p.value);if(!/^7[0-9]{8}$/.test(p)){alert("رقم الجوال يجب أن يكون 9 أرقام ويبدأ بـ 7");return}keep("me",{...load("me"),n:f.n.value.trim(),p,a:f.a.value.trim()});alert("حُفظت بياناتك");return}
  const isM=e.target.id==="m";
  if(isM){if($("#item").value.trim())push();if(!list.length){alert("أضف صنفاً واحداً على الأقل");$("#item").focus();return}}
  const tel=e.target.querySelector("input[type=tel]");
@@ -175,22 +178,26 @@ const esc2=v=>String(v||"").replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 const history2=()=>load("history").list||[];
 const FIELD={n:["الاسم"],p:["رقم الجوال"],a:["العنوان","مكان التسليم"]};
 function remember(id,items,info){
+ geo=null;sure=false;fromSaved=false;
  const me=load("me");info.forEach(t=>{const i=t.indexOf(": "),k=t.slice(0,i),v=t.slice(i+2);for(const f in FIELD)if(FIELD[f].includes(k)&&v)me[f]=v});keep("me",me);
  keep("history",{list:[{id,at:Date.now(),items,cart:{...cart}},...history2()].slice(0,30)});
 }
 const found=()=>sq.trim()?menu.map((m,i)=>m[4]&&(m[2]+" "+m[0]).includes(sq.trim())?row(m,i):"").join("")||`<p>لا يوجد «${esc2(sq)}»، اطلبه من قسم سوبر ماركت أو «وصل لي».</p>`:"<p>اكتب اسم الصنف، مثل: حليب</p>";
 function draw(){
  const me=load("me");let h=null;
+ if(!me.reg){const d={...me,...regd};$("#app").innerHTML=`<h2>أهلاً بك في ذلحين 👋</h2><p>سجّل بياناتك مرة واحدة</p><form id="reg"><input name="n" placeholder="الاسم" value="${esc2(d.n)}"><input name="p" type="tel" placeholder="رقم الجوال" value="${esc2(d.p)}"><input name="a" placeholder="الحي أو القرية وأقرب معلم" value="${esc2(d.a)}">${geoHtml()}<button class="wide">تسجيل</button></form>`;$("#bar").innerHTML="";$("#nav").innerHTML="";return}
+ if(!geo&&me.geo&&gw===null&&(view==="menu"||view==="cart")){geo=[...me.geo];sure=false;fromSaved=true}
  if(view==="search")h=`<h2>البحث</h2><input id="sq" placeholder="ابحث عن صنف" value="${esc2(sq)}"><div id="res">${found()}</div>`;
  if(view==="orders")h="<h2>طلباتي</h2>"+(history2().map((o,i)=>`<div class="card"><b>#${o.id.slice(-4).toUpperCase()}</b> — ${new Date(o.at).toLocaleDateString("ar")}<p>${o.items.map(esc2).join("<br>")}</p><button data-open="${i}">الحالة والفاتورة</button> <button data-again="${i}">اطلب مرة أخرى</button></div>`).join("")||"<p>لا توجد طلبات بعد.</p>");
- if(view==="account")h=`<h2>حسابي</h2><form id="acc"><input name="n" required placeholder="الاسم" value="${esc2(me.n)}"><input name="p" type="tel" required placeholder="رقم الجوال" value="${esc2(me.p)}"><input name="a" placeholder="الحي أو القرية وأقرب معلم" value="${esc2(me.a)}"><button class="wide">حفظ</button></form><p><a href="https://wa.me/967774579880">💬 تواصل معنا بالواتساب</a></p>`;
+ if(view==="account")h=`<h2>حسابي</h2><form id="acc"><input name="n" required placeholder="الاسم" value="${esc2(me.n)}"><input name="p" type="tel" required placeholder="رقم الجوال" value="${esc2(me.p)}"><input name="a" placeholder="الحي أو القرية وأقرب معلم" value="${esc2(me.a)}"><button class="wide">حفظ</button></form><p><a href="https://wa.me/967774579880?text=${encodeURIComponent("تأكيد رقمي في ذلحين: "+(me.p||""))}">✅ أكّد رقمك بالواتساب</a></p><button type="button" class="wide" data-rereg="1">📍 تحديث موقعي المحفوظ</button><p><a href="https://wa.me/967774579880">💬 تواصل معنا بالواتساب</a></p>`;
  if(h===null){draw0();document.querySelectorAll("#app input[aria-label]").forEach(x=>{for(const f in FIELD)if(!x.value&&me[f]&&FIELD[f].includes(x.getAttribute("aria-label")))x.value=me[f]})}
  else{$("#app").innerHTML=h;$("#bar").innerHTML=""}
  const at=["search","orders","account"].includes(view)?view:view==="track"?"orders":"menu";
  $("#nav").innerHTML=[["menu","🏠","الرئيسية"],["search","🔍","البحث"],["orders","🧾","طلباتي"],["account","👤","حسابي"]].map(([v,i,t])=>`<button data-nav="${v}" class="${v===at?"on":""}">${i}<br>${t}</button>`).join("");
 }
-document.addEventListener("input",e=>{if(e.target.id==="sq"){sq=e.target.value;$("#res").innerHTML=found()}});
+document.addEventListener("input",e=>{if(e.target.form?.id==="reg")regd[e.target.name]=e.target.value;if(e.target.id==="sq"){sq=e.target.value;$("#res").innerHTML=found()}});
 document.addEventListener("click",e=>{const d=e.target.closest("button")?.dataset;if(!d)return;
+ if(d.rereg){keep("me",{...load("me"),reg:false});regd={};geo=null;sure=false;fromSaved=false;draw();scrollTo(0,0)}
  if(d.nav){view=d.nav;draw();scrollTo(0,0)}
  if(d.open){oid=history2()[d.open].id;if(unsub)unsub();unsub=null;loc=null;if(qoff)qoff();qoff=null;quote=null;view="track";draw();scrollTo(0,0)}
  if(d.again){const o=history2()[d.again];if(!Object.keys(o.cart||{}).length){alert("هذا الطلب كُتب يدوياً، أعد كتابته من قسم سوبر ماركت");return}cart={...o.cart};view="cart";draw();scrollTo(0,0)}
