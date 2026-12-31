@@ -8,6 +8,7 @@
 <details id="shops" hidden><summary><b>🏪 المحلات</b></summary><p>أنشئ حساب المحل في Firebase ثم الصق الـ UID هنا.</p>
 <form id="addshop"><input id="sname" placeholder="اسم المحل" required><select id="stype"><option>مطعم</option><option>هايبر</option><option>خضار وفواكه</option><option>صيدلية</option></select><input id="suid" placeholder="UID حساب المحل" required><button>حفظ المحل</button></form><div id="slist"></div></details>
 <details id="sales" hidden><summary><b>📊 المبيعات</b></summary><select id="sshop"></select><div id="sdays">جاري التحميل…</div></details>
+<details id="adbox" hidden><summary><b>📢 الإعلانات</b></summary><p>حتى 5 صور عريضة</p><input id="adfile" type="file" accept="image/*"><div id="adlist"></div></details>
 <div id="list"></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -42,7 +43,7 @@ function panel(id,text){
  db.collection("storeOrders").doc(id).onSnapshot(s=>{const v=s.data();if(!v)return;
   st.textContent="المحل: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).filter(x=>x[1]!=="متوفر").map(x=>"\n"+x[0]+": "+x[1]).join("");
   if(v.price)goods.value=v.price;if(v.img){storeImg=v.img;pic.src=v.img;pic.hidden=false}},()=>{});
- db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"")},()=>{});
+ db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"");if(v&&v.receipt){const i=document.createElement("img");i.src=v.receipt;i.style.cssText="display:block;max-width:100%";rp.append(i)}},()=>{});
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");
   if(!file.files[0]&&!storeImg&&!Number(goods.value)&&!text.includes("وصل لي"))return alert("اكتب سعر الأغراض أو اختر صورة الفاتورة");b.disabled=true;
   try{const img=file.files[0]?await shrink(file.files[0]):storeImg||"";
@@ -94,5 +95,10 @@ async function load(){try{await db.collection("shops").get().then(s=>s.forEach(d
  rows.sort((a,b)=>b.at-a.at);const v=sel.value;sel.textContent="";sel.add(new Option("كل المحلات",""));[...new Set(rows.map(name))].forEach(n=>sel.add(new Option(n,n)));sel.value=v;draw()}catch(e){out.textContent="تعذر تحميل المبيعات ("+(e.code||e.message)+")"}}
 box.ontoggle=()=>{if(box.open)load()};sel.onchange=draw;
 firebase.auth().onAuthStateChanged(u=>{box.hidden=!u;box.open=false})})();
+</script>
+<script>
+(()=>{const box=document.getElementById("adbox"),inp=document.getElementById("adfile"),out=document.getElementById("adlist"),col=firebase.firestore().collection("ads");let off;
+firebase.auth().onAuthStateChanged(u=>{box.hidden=!u;if(off)off();off=null;if(!u)return;off=col.onSnapshot(q=>{out.textContent="";q.forEach(d=>{const i=document.createElement("img"),b=document.createElement("button");i.src=d.data().img;i.style.maxWidth="100%";b.textContent="حذف";b.onclick=()=>d.ref.delete();out.append(i,b)})},()=>{out.textContent="تأكد من نشر قواعد Firebase الجديدة"})});
+inp.onchange=()=>{const f=inp.files[0];if(!f)return;const i=new Image();i.onerror=()=>alert("صيغة الصورة غير مدعومة");i.onload=()=>{const k=Math.min(1,900/i.width),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);col.add({img:c.toDataURL("image/jpeg",.65),at:Date.now()}).then(()=>inp.value="",()=>alert("لم يُرفع الإعلان: انشر القواعد الجديدة"))};i.src=URL.createObjectURL(f)}})();
 </script>
 </body></html>
