@@ -1,6 +1,82 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة طلبات ذلحين</title>
-<style>body{font:16px/1.6 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px;background:#f3f7f4;color:#14241d}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #889;margin:4px 0}input{width:100%;box-sizing:border-box}button{background:#0f6b4a;color:#fff;border:0}.o{background:#fff;border-radius:14px;padding:12px;margin:10px 0;white-space:pre-wrap}.o a{display:inline-block;background:#fff;color:#0f6b4a;border:1px solid #0f6b4a;border-radius:10px;padding:8px 12px;margin:4px 0;text-decoration:none}.new{border:3px solid #ffc93c}</style></head><body>
+<style>body{font:16px/1.6 Tahoma,sans-serif;max-width:520px;margin:auto;padding:16px;background:#f3f7f4;color:#14241d}input,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #889;margin:4px 0}input{width:100%;box-sizing:border-box}button{background:#0f6b4a;color:#fff;border:0}.o{background:#fff;border-radius:14px;padding:12px;margin:10px 0;white-space:pre-wrap}.o a{display:inline-block;background:#fff;color:#0f6b4a;border:1px solid #0f6b4a;border-radius:10px;padding:8px 12px;margin:4px 0;text-decoration:none}.new{border:3px solid #ffc93c}</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap">
+<style>
+:root{--g:#0f5c2e;--o:#f57c13;--ink:#14241d;--bg:#f4f7f3}
+[hidden],.off{display:none!important}
+body{font:16px/1.7 Tajawal,Tahoma,sans-serif;background:var(--bg);color:var(--ink);padding:0 14px 96px}
+button,input,select{font:inherit;border-radius:12px;min-height:46px}
+button{background:var(--g);font-weight:500}input,select{border:1px solid #c5d2c8;background:#fff;box-sizing:border-box;width:100%;padding:8px 12px}
+:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+#top{background:var(--g);color:#fff;margin:0 -14px 14px;padding:16px 16px 18px;border-radius:0 0 26px 26px;border-bottom:5px solid var(--o)}
+#top h1{margin:0;font-size:24px;font-weight:800}
+#stats{display:flex;margin-top:8px}#stats div{flex:1;text-align:center;font-size:13px}#stats b{display:block;font-size:30px;line-height:1.3}
+#chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+#chips button{flex:none;background:#fff;color:var(--ink);border:1px solid #c5d2c8;border-radius:99px;padding:6px 16px;min-height:40px}
+#chips .on{background:var(--ink);color:#fff}
+.o,.o.new{border:0;border-right:6px solid #9bb0a1;border-radius:16px;padding:12px 14px;white-space:normal}
+.o.new{border-right-color:var(--o)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.tag{background:#e6efe8;border-radius:99px;padding:2px 12px;font-weight:800;font-size:14px}.new .tag{background:var(--o);color:#fff}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;border-block:1px dashed #c5d2c8;padding:8px 0;margin:8px 0}
+.o:not(.open) .more{display:none}
+.more{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.more>*{margin:0}.more>.txt,.more>div,.more>select{grid-column:1/-1}
+.o a{display:flex;align-items:center;justify-content:center;border-color:var(--g);color:var(--g);margin:0}
+.o img{border-radius:12px;max-width:100%}
+details{background:#fff;border-radius:16px;padding:12px;margin-bottom:10px}details details{background:var(--bg)}
+details.pg>summary{font-size:19px;list-style:none;pointer-events:none}
+#plist label{padding:8px 0}
+#nav{position:fixed;bottom:0;inset-inline:0;display:flex;background:#fff;border-top:3px solid var(--o);z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+#nav button{flex:1;background:none;color:#5b6b61;font-size:13px;padding:8px 0;margin:0;border-radius:0;line-height:1.5}
+#nav i{display:block;font-style:normal;font-size:22px}#nav .on{color:var(--g);font-weight:800;background:#e6efe8}
+#login{background:#fff;border-radius:18px;padding:18px}#login button{width:100%}
+</style>
+<script>
+addEventListener("DOMContentLoaded",()=>{
+const $=i=>document.getElementById(i),mk=(t,p)=>Object.assign(document.createElement(t),p);
+const h=document.querySelector("h1"),top=mk("header",{id:"top"}),stats=mk("div",{id:"stats"}),chips=mk("div",{id:"chips"}),nav=mk("nav",{id:"nav"});
+h.before(top);top.append(h,stats);$("list").before(chips);document.body.append(nav);
+const tabs=[["orders","🧾","الطلبات"],["pay","💳","المدفوعات"],["sales","📊","المبيعات"],["shops","🏪","المحلات"],["more","⚙️","المزيد"]];
+const pages={sales:["sales"],shops:["shops"],more:["prices","adbox"]},all=["sales","shops","prices","adbox"];
+all.forEach(i=>$(i).classList.add("pg","off"));
+let tab="orders",filter="الكل";const open=new Set();
+const ST=["الكل","جديد","تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"];
+ST.forEach(s=>chips.append(mk("button",{type:"button",textContent:s,onclick:()=>{filter=s;apply()}})));
+tabs.forEach(([k,i,t])=>nav.append(mk("button",{type:"button",innerHTML:`<i>${i}</i><span>${t}</span>`,onclick:()=>{tab=k;show();scrollTo(0,0)}})));
+const waiting=c=>c.dataset.s==="جديد"&&c.textContent.includes("رد الزبون: موافق");
+function apply(){
+ const cards=[...$("list").querySelectorAll(".o")],n=s=>cards.filter(c=>c.dataset.s===s).length,w=cards.filter(waiting).length;
+ cards.forEach(c=>c.classList.toggle("off",tab==="pay"?!waiting(c):filter!=="الكل"&&c.dataset.s!==filter));
+ [...chips.children].forEach(b=>b.classList.toggle("on",b.textContent===filter));
+ stats.innerHTML=[[n("جديد"),"جديدة"],[w,"بانتظار تأكيدك"],[n("في الطريق"),"في الطريق"]].map(([v,t])=>`<div><b>${v}</b>${t}</div>`).join("");
+ nav.children[1].querySelector("span").textContent="المدفوعات"+(w?" ("+w+")":"");
+}
+function show(){
+ const list=tab==="orders"||tab==="pay";
+ $("list").classList.toggle("off",!list);chips.classList.toggle("off",tab!=="orders");
+ all.forEach(i=>{const on=(pages[tab]||[]).includes(i);$(i).classList.toggle("off",!on);if(on)$(i).open=true});
+ $("ringtest").classList.toggle("off",tab!=="more");
+ [...nav.children].forEach((b,i)=>b.classList.toggle("on",tabs[i][0]===tab));apply();
+}
+function card(box){
+ const t=box.firstChild;if(box.dataset.s!==undefined||!t||t.nodeType!==3)return;
+ const lines=t.textContent.trim().split("\n"),first=lines.shift(),cut=first.lastIndexOf(" — ");
+ const date=first.slice(0,cut),status=first.slice(cut+3),key=date+lines.join();t.remove();box.dataset.s=status;
+ const name=(lines.find(l=>l.startsWith("الاسم:"))||"").slice(6).trim();
+ const hd=mk("div",{className:"hd",tabIndex:0,role:"button"}),who=mk("div");
+ who.append(mk("b",{textContent:name||"طلب"}),mk("br"),mk("small",{textContent:date}));
+ hd.append(who,mk("span",{className:"tag",textContent:status}));
+ const more=mk("div",{className:"more"});more.append(mk("div",{className:"txt",textContent:lines.join("\n")}),...[...box.childNodes].filter(x=>x.nodeType===1));
+ box.textContent="";box.append(hd,more);box.classList.toggle("open",open.has(key));
+ hd.onclick=()=>{box.classList.toggle("open")?open.add(key):open.delete(key)};
+ hd.onkeydown=e=>{if(e.key==="Enter")hd.click()};
+ more.querySelectorAll("button").forEach(b=>{if(b.textContent==="ملغي"){const go=b.onclick;b.style.background="#b3261e";b.onclick=()=>{if(confirm("متأكد من إلغاء الطلب؟"))go()}}});
+}
+new MutationObserver(()=>{$("list").querySelectorAll(".o").forEach(card);apply()}).observe($("list"),{childList:true,subtree:true});
+firebase.auth().onAuthStateChanged(u=>{nav.hidden=stats.hidden=!u;tab="orders";show();if(!u)chips.classList.add("off")});
+});
+</script>
+</head><body>
 <h1>طلبات ذلحين</h1>
 <form id="login"><input id="em" type="email" placeholder="البريد" required><input id="pw" type="password" placeholder="كلمة المرور" required><button>دخول وتفعيل التنبيه</button></form>
 <button type="button" id="ringtest">🔔 تجربة تنبيه الهايبر (نسخة 4)</button>
