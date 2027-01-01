@@ -119,7 +119,7 @@ function panel(id,text){
  db.collection("storeOrders").doc(id).onSnapshot(s=>{const v=s.data();if(!v)return;
   st.textContent="المحل: "+v.state+(v.price?"، السعر "+v.price+" ر.ي":"")+Object.entries(v.missing||{}).filter(x=>x[1]!=="متوفر").map(x=>"\n"+x[0]+": "+x[1]).join("");
   if(v.price)goods.value=v.price;if(v.img){storeImg=v.img;pic.src=v.img;pic.hidden=false}},()=>{});
- db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"");if(v&&v.receipt){const i=document.createElement("img");i.src=v.receipt;i.style.cssText="display:block;max-width:100%";rp.append(i)}},()=>{});
+ db.collection("quotes").doc(id).onSnapshot(s=>{const v=s.data();rp.textContent=!v||!(v.fee||v.goods||v.reply)?"":!v.reply?"أُرسلت الفاتورة، بانتظار الدفع":"رد الزبون: "+v.reply+(v.reply.includes("الحوالة")?" — تأكد من وصول "+(v.goods+v.fee)+" ر.ي في حسابك ثم اضغط «تم الدفع»":"");if(v&&v.receipt){const i=document.createElement("img");i.src=v.receipt;i.style.cssText="display:block;max-width:100%";rp.append(i)}},()=>{});
  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button");
   if(!file.files[0]&&!storeImg&&!Number(goods.value)&&!text.includes("وصل لي"))return alert("اكتب سعر الأغراض أو اختر صورة الفاتورة");b.disabled=true;
   try{const img=file.files[0]?await shrink(file.files[0]):storeImg||"";
@@ -140,7 +140,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
   $("list").textContent=q.empty?"لا توجد طلبات بعد":"";
   q.forEach(d=>{const x=d.data(),box=document.createElement("div");box.className="o"+(x.status==="جديد"?" new":"");
    box.textContent=(x.createdAt?x.createdAt.toDate().toLocaleString("ar"):"")+" — "+x.status+"\n"+x.text+"\n";
-   ["تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s}).then(()=>(s==="تم الدفع"||s==="ملغي")&&db.collection("storeOrders").doc(d.id).update({state:s==="ملغي"?"ملغي":"مدفوع"}).catch(()=>{})).then(()=>s==="تم الدفع"&&db.collection("quotes").doc(d.id).set({paid:true},{merge:true}).then(()=>alert("وصل تأكيد الدفع للعميل"))).catch(()=>alert("لم يُرسل: تأكد من الإنترنت"));box.append(b," ")});
+   ["تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s}).then(()=>db.collection("quotes").doc(d.id).set({stage:s},{merge:true}).catch(()=>{})).then(()=>(s==="تم الدفع"||s==="ملغي")&&db.collection("storeOrders").doc(d.id).update({state:s==="ملغي"?"ملغي":"مدفوع"}).catch(()=>{})).then(()=>s==="تم الدفع"&&db.collection("quotes").doc(d.id).set({paid:true},{merge:true}).then(()=>alert("وصل تأكيد الدفع للعميل"))).catch(()=>alert("لم يُرسل: تأكد من الإنترنت"));box.append(b," ")});
    const link=(t,h)=>{const a=document.createElement("a");a.textContent=t;a.href=h;a.target="_blank";a.rel="noopener";box.append(" ",a)};
    const m=(x.text||"").match(/q=(-?[\d.]+),(-?[\d.]+)/),p=(x.text||"").match(/(?:الجوال|الهاتف)[^:\n]*: *([+\d٠-٩ ]{6,})/);
    box.append("\n");
