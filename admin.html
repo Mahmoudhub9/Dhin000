@@ -58,6 +58,29 @@ function show(){
  $("ringtest").classList.toggle("off",tab!=="more");
  [...nav.children].forEach((b,i)=>b.classList.toggle("on",tabs[i][0]===tab));apply();
 }
+const NAMES={m1:"محمد علي حميره",m2:"محمد عبدالله البصيلي"};
+let jobs={},every=localStorage.getItem("mode")==="all";const warned=new Set();
+const mode=mk("button",{type:"button"}),paintMode=()=>mode.textContent="توزيع الطلبات: "+(every?"👥 للجميع":"👤 أنا أختار");
+mode.onclick=()=>{every=!every;localStorage.setItem("mode",every?"all":"one");paintMode();document.querySelectorAll(".job").forEach(r=>r.paint())};
+paintMode();top.append(mode);
+async function assign(box,who){try{
+ const db=firebase.firestore(),id=box.dataset.id,text=box.dataset.text,q=(await db.collection("quotes").doc(id).get()).data()||{};
+ if(!q.fee)return alert("أرسل الفاتورة أولًا ليُعرف سعر التوصيل");
+ if(!q.paid&&!confirm("لم تؤكد الدفع بعد. هل ترسل الطلب للمندوب؟"))return;
+ const lines=text.split("\n"),get=r=>(text.match(r)||[])[0]||"";
+ const items=lines.filter(l=>!/الإجمالي|التوصيل|الاسم|الجوال|الهاتف|الموقع|http/.test(l)).map(l=>l.replace(/[\s(:=—-]*[\d,]+\s*ر\.ي\)?/g,"")).join("\n").trim();
+ await db.collection("jobs").doc(id).set({courier:who,state:"new",items,paid:!!q.paid,share:Math.round(q.fee*.7),name:(lines.find(l=>l.startsWith("الاسم:"))||"").slice(6).trim(),phone:get(/7\d{8}/),map:get(/https?:\/\/\S+/),createdAt:Date.now()});
+}catch(e){alert("تعذر الإسناد: "+(e.code||e.message))}}
+function addJob(box,more){
+ const row=mk("div",{className:"job"});row.paint=()=>{const j=jobs[box.dataset.id];row.textContent="";
+  if(j){row.append(mk("b",{textContent:"🛵 "+(NAMES[j.courier]||"بانتظار من يقبل")+" — أجرته "+j.share+" ر.ي"}));if(j.state!=="new")return}
+  (every?[["all","إرسال للمندوبين"]]:Object.entries(NAMES)).forEach(([k,n])=>row.append(mk("button",{type:"button",textContent:n,onclick:()=>assign(box,k)})))};
+ row.paint();more.append(row);
+}
+let jstop=null;
+firebase.auth().onAuthStateChanged(u=>{if(jstop){jstop();jstop=null}if(!u)return;const db=firebase.firestore();
+ jstop=db.collection("jobs").onSnapshot(q=>{q.docChanges().forEach(c=>{const j=c.doc.data(),st={way:"في الطريق",done:"تم التوصيل"}[j.state];jobs[c.doc.id]=j;if(st&&c.type==="modified")db.collection("orders").doc(c.doc.id).update({status:st})});document.querySelectorAll(".job").forEach(r=>r.paint())},e=>console.log(e.code))});
+setInterval(()=>{for(const[id,j]of Object.entries(jobs))if(j.courier==="all"&&j.state==="new"&&Date.now()-j.createdAt>3e5&&!warned.has(id)){warned.add(id);alert("لم يقبل أي مندوب الطلب #"+id.slice(-4).toUpperCase()+". اختر مندوبًا بنفسك.")}},30000);
 function card(box){
  const t=box.firstChild;if(box.dataset.s!==undefined||!t||t.nodeType!==3)return;
  const lines=t.textContent.trim().split("\n"),first=lines.shift(),cut=first.lastIndexOf(" — ");
@@ -69,6 +92,7 @@ function card(box){
  const more=mk("div",{className:"more"});more.append(mk("div",{className:"txt",textContent:lines.join("\n")}),...[...box.childNodes].filter(x=>x.nodeType===1));
  box.textContent="";box.append(hd,more);box.classList.toggle("open",open.has(key));
  hd.onclick=()=>{box.classList.toggle("open")?open.add(key):open.delete(key)};
+ addJob(box,more);
  hd.onkeydown=e=>{if(e.key==="Enter")hd.click()};
  more.querySelectorAll("button").forEach(b=>{if(b.textContent==="ملغي"){const go=b.onclick;b.style.background="#b3261e";b.onclick=()=>{if(confirm("متأكد من إلغاء الطلب؟"))go()}}});
 }
@@ -138,7 +162,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
  stop=db.collection("orders").orderBy("createdAt","desc").limit(50).onSnapshot(q=>{
   if(!first&&q.docChanges().some(c=>c.type==="added"))beep();first=false;
   $("list").textContent=q.empty?"لا توجد طلبات بعد":"";
-  q.forEach(d=>{const x=d.data(),box=document.createElement("div");box.className="o"+(x.status==="جديد"?" new":"");
+  q.forEach(d=>{const x=d.data(),box=document.createElement("div");box.className="o"+(x.status==="جديد"?" new":"");box.dataset.id=d.id;box.dataset.text=x.text;
    box.textContent=(x.createdAt?x.createdAt.toDate().toLocaleString("ar"):"")+" — "+x.status+"\n"+x.text+"\n";
    ["تم الدفع","قيد التجهيز","في الطريق","تم التوصيل","ملغي"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>d.ref.update({status:s}).then(()=>db.collection("quotes").doc(d.id).set({stage:s},{merge:true}).then(()=>alert("✅ أُرسلت الحالة للعميل: "+s+" — طلب #"+d.id.slice(-4).toUpperCase())).catch(e=>alert("❌ لم تُرسل الحالة للعميل: "+e.code))).then(()=>(s==="تم الدفع"||s==="ملغي")&&db.collection("storeOrders").doc(d.id).update({state:s==="ملغي"?"ملغي":"مدفوع"}).catch(()=>{})).then(()=>s==="تم الدفع"&&db.collection("quotes").doc(d.id).set({paid:true},{merge:true}).then(()=>alert("وصل تأكيد الدفع للعميل"))).catch(()=>alert("لم يُرسل: تأكد من الإنترنت"));box.append(b," ")});
    const link=(t,h)=>{const a=document.createElement("a");a.textContent=t;a.href=h;a.target="_blank";a.rel="noopener";box.append(" ",a)};

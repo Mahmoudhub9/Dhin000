@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ذلحين المندوب</title>
+<style>body{font:17px/1.7 Tahoma,sans-serif;max-width:520px;margin:auto;padding:14px;background:#f4f7f3;color:#14241d}
+header{background:#0f5c2e;color:#fff;border-radius:20px;border-bottom:5px solid #f57c13;padding:14px;text-align:center}header b{font-size:30px;display:block}
+input,button,a.b{font:inherit;display:block;width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:12px;border:1px solid #c5d2c8;text-align:center}
+button,a.b{background:#0f5c2e;color:#fff;border:0;text-decoration:none}.c{background:#fff;border-radius:16px;padding:12px;margin:12px 0;white-space:pre-wrap}[hidden]{display:none}</style></head><body>
+<header>ذلحين المندوب<b id="sum"></b><span id="who"></span></header>
+<form id="login"><input type="email" placeholder="البريد" required><input type="password" placeholder="كلمة المرور" required><button>دخول</button></form>
+<div id="list"></div><button id="out" hidden>خروج</button>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script><script>
+firebase.initializeApp({apiKey:"AIzaSyAxfQD4urKmT5W5LEE0i-fjsAqjt9ROVQY",authDomain:"dhalhin.firebaseapp.com",projectId:"dhalhin",appId:"1:632274797602:web:4e565e89b8cdbf8633367b"});
+const $=i=>document.getElementById(i),mk=(t,p)=>Object.assign(document.createElement(t),p),db=firebase.firestore(),auth=firebase.auth();
+const NAMES={m1:"محمد علي حميره",m2:"محمد عبدالله البصيلي"};
+let me="",stop=null,watch=null,active=null,last=0,known=new Set();
+$("login").onsubmit=e=>{e.preventDefault();const[a,b]=e.target.querySelectorAll("input");auth.signInWithEmailAndPassword(a.value.trim(),b.value).catch(x=>alert("تعذر الدخول: "+x.code))};
+$("out").onclick=()=>auth.signOut();
+function track(id){if(active===id)return;if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;active=id;
+ if(id)watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last<15000)return;last=Date.now();db.collection("tracking").doc(id).set({lat:p.coords.latitude,lng:p.coords.longitude,at:last})},()=>alert("فعّل الموقع حتى يتابعك العميل"),{enableHighAccuracy:true})}
+function move(id,j,state){const up={courier:me,state};if(state==="done")up.doneAt=Date.now();
+ db.collection("jobs").doc(id).update(up).then(()=>{const st={way:"في الطريق",done:"تم التوصيل"}[state];if(st)return db.collection("quotes").doc(id).update({stage:st})}).catch(e=>alert(e.code==="permission-denied"?"الطلب أخذه مندوب آخر أو لا تملك صلاحية":"تعذر، تأكد من الإنترنت"))}
+function draw(docs){let today=0,month=0,way=null;const now=new Date();$("list").textContent="";
+ docs.sort((a,b)=>b.data().createdAt-a.data().createdAt).forEach(d=>{const j=d.data();
+  if(j.state==="done"){const t=new Date(j.doneAt);if(t.getMonth()===now.getMonth()&&t.getFullYear()===now.getFullYear()){month+=j.share;if(t.getDate()===now.getDate())today+=j.share}return}
+  if(j.state==="way")way=d.id;
+  const c=mk("div",{className:"c"});c.textContent="طلب #"+d.id.slice(-4).toUpperCase()+(j.paid?" — مدفوع ✅":"")+"\nأجرتك: "+j.share+" ر.ي\n"+j.name+"\n"+j.items;
+  const link=(t,h)=>h&&c.append(mk("a",{className:"b",textContent:t,href:h}));
+  if(j.state!=="new"){link("📞 اتصال",j.phone&&"tel:"+j.phone);link("💬 واتساب",j.phone&&"https://wa.me/967"+j.phone);link("📍 موقع العميل",j.map)}
+  const[s,t]={new:["accepted","قبول الطلب"],accepted:["picked","استلمت الطلب"],picked:["way","انطلقت للعميل"],way:["done","تم التوصيل"]}[j.state];
+  c.append(mk("button",{textContent:t,onclick:()=>move(d.id,j,s)}));$("list").append(c)});
+ if(!$("list").children.length)$("list").textContent="لا توجد طلبات حاليًا";
+ $("sum").textContent=today+" ر.ي اليوم";$("who").textContent=NAMES[me]+" — هذا الشهر "+month+" ر.ي";track(way)}
+auth.onAuthStateChanged(u=>{if(stop){stop();stop=null}me=u?u.email.split("@")[0]:"";$("login").hidden=!!u;$("out").hidden=!u;$("list").textContent="";$("sum").textContent=$("who").textContent="";
+ if(!u){track(null);return}
+ let first=true;stop=db.collection("jobs").where("courier","in",[me,"all"]).onSnapshot(q=>{const fresh=q.docs.filter(d=>d.data().state==="new"&&!known.has(d.id));fresh.forEach(d=>known.add(d.id));if(!first&&fresh.length){navigator.vibrate&&navigator.vibrate([500,200,500]);alert("طلب جديد 🛵")}first=false;draw(q.docs)},e=>alert("تعذر تحميل الطلبات: "+e.code))});
+</script></body></html>
