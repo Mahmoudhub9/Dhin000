@@ -170,7 +170,7 @@ firebase.auth().onAuthStateChanged(u=>{if(stop)stop();$("login").hidden=!!u;$("p
    box.append("\n");
    if(m)link("📍 افتح الموقع","https://www.google.com/maps?q="+m[1]+","+m[2]);
    if(p)link("📞 اتصل بالزبون","tel:"+p[1].replace(/ /g,""));
-   link("🛵 صفحة التوصيل","driver.html");
+   link("🛵 صفحة المندوب","courier.html");
    const sel=document.createElement("select"),go=document.createElement("button");go.textContent="🏪 أرسل للمحل";fill(sel);selects.add(sel);
    go.onclick=()=>{const shop=shops.find(v=>v.id===sel.value),hyper=!shop||shop.type==="هايبر",r=db.collection("storeOrders").doc(d.id);
     const items=(x.text||"").split("\n").filter(l=>/ × \d+$/.test(l));if(!items.length)return alert("لا توجد أصناف يمكن إرسالها في هذا الطلب");
